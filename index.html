@@ -14,6 +14,8 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v21 (user 2026-12-23): the map fills the phone screen at the top of the page; GPS keeps trying after a
+        temporary error, shows a rough position first, and its dot differs from the blue stands.
    v20 (user 2026-12-23): map layers from the QGIS project - named drive areas (satar), roads, paths, salt licks,
         tower, dens and the 1:10 000 map. Encrypted in a block of their own (d-mapenc). Model unchanged (v12).
    v19 (user 2026-12-23): plans from model v12, computed for the new boundary. A permanent stand up to EDGE_M outside the
@@ -176,6 +178,17 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
 #map .tag.minor{font-size:13px;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
 #map{isolation:isolate}/* the map credit line stays below the layer panel */
 @media(max-width:600px){.mapbtn{bottom:46px}}
+/* v21: the map fills the screen under the header; svh = the height with the browser's address bar showing */
+.downbtn{position:absolute;z-index:500;left:10px;bottom:24px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
+#mapwrap,.cards{scroll-margin-top:var(--hh,54px)}
+header h1{cursor:pointer}
+@media(max-width:899px){#mapwrap{height:calc(100vh - var(--hh,54px));height:calc(100svh - var(--hh,54px));min-height:240px}}
+@media(max-width:600px){.downbtn{bottom:46px}}
+@media(min-width:900px){.downbtn{display:none}}
+.gpsdot{width:24px;height:24px;border-radius:50%;background:#00a8ff;border:4px solid #fff;box-shadow:0 0 0 2.5px #111,0 2px 8px rgba(0,0,0,.6);position:relative}
+.gpsdot::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:4px solid #00a8ff;animation:gpspulse 1.8s ease-out infinite}
+@keyframes gpspulse{from{transform:scale(.7);opacity:1}to{transform:scale(2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.gpsdot::after{animation:none}}
 </style>
 </head>
 <body>
@@ -233,6 +246,7 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
       <div class="lg"><i class="sw" style="border:4px solid #c00000;border-radius:50%;width:14px;height:14px;margin:0 4px"></i>Pass utanför jaktmarken – använd inte</div>
       <div class="lg"><i class="sw" style="background:#58a060"></i>Skog · <i class="sw" style="background:#e3d79c"></i>åker · <i class="sw" style="background:#6ea0cd"></i>vatten</div>
     </div>
+    <button id="downBtn" class="downbtn" type="button">Vind och plan ↓</button>
     <div class="mapbtn">
       <div id="gpsMsg" class="gpsmsg" role="status" hidden></div>
       <button id="gpsBtn" type="button">Min position</button>
@@ -888,9 +902,10 @@ function renderGps() {
     gpsMsg(`GPS fungerar, men du är utanför kartan. Jaktmarken ligger ${kmTxt} km åt ${dirName(toArea)}. Din position visas när du är inom kartan.`);
     return false;
   }
-  gpsMsg("");
+  gpsMsg(acc > 100 ? `Ungefärlig position (±${Math.round(acc)} m). Väntar på bättre GPS. Blir den inte bättre: tillåt exakt plats för webbläsaren.` : "");
   L.circle([lat, lon], { radius: acc, color: "#2f6fd6", weight: 1, fillOpacity: 0.1, interactive: false }).addTo(gpsLayer);
-  L.circleMarker([lat, lon], { radius: 8, color: "#fff", weight: 3, fillColor: "#2f6fd6", fillOpacity: 1 }).addTo(gpsLayer);
+  L.marker([lat, lon], { icon: L.divIcon({ className: "", html: '<div class="gpsdot"></div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
+    zIndexOffset: 3000, interactive: false, keyboard: false }).addTo(gpsLayer);
   if (st.current && st.current.man.length) {
     const [x, y] = toLocal(lat, lon);
     const near = st.current.man.map((s, i) => ({ i, d: Math.hypot(s.x - x, s.y - y), b: bearing(s.x - x, s.y - y) })).sort((a, b) => a.d - b.d)[0];
@@ -901,31 +916,47 @@ function renderGps() {
 let watch = null;
 // v3: say why GPS fails right next to the button (v2 printed it at the bottom of the page)
 const GPS_ERR = {
-  1: "Platsåtkomst nekad. Tillåt plats för sidan (tryck på låset vid adressen) och för webbläsaren i telefonens Inställningar → Appar → webbläsaren → Behörigheter → Plats.",
-  2: "Ingen position just nu. Slå på Plats i telefonen och prova igen, gärna utomhus.",
-  3: "GPS svarade inte inom 30 sekunder. Prova igen."
+  1: /iPhone|iPad/.test(navigator.userAgent)
+    ? "Platsåtkomst nekad. Öppna Inställningar → Integritet och säkerhet → Platstjänster → Safari-webbplatser, välj När appen används och slå på Exakt plats. Prova sedan igen."
+    : "Platsåtkomst nekad. Öppna sidan i webbläsaren, tryck på symbolen vid adressen → Behörigheter → tillåt Plats. Kontrollera också telefonens Inställningar → Appar → webbläsaren → Behörigheter → Plats. Prova sedan igen.",
+  2: "Ingen position just nu, försöker igen. Kontrollera att Plats är på i telefonen, och gå gärna utomhus.",
+  3: "GPS har inte svarat ännu, försöker igen. Det går snabbare utomhus."
 };
 const gpsMsg = m => { $("gpsMsg").textContent = m || ""; $("gpsMsg").hidden = !m; };
 $("gpsBtn").onclick = () => {
   gpsMsg("");
   if (!window.isSecureContext) { gpsMsg("GPS fungerar bara när appen öppnas från webbadressen (https), inte som fil."); return; }
   if (!navigator.geolocation) { gpsMsg("Den här webbläsaren har ingen GPS-funktion."); return; }
-  if (watch != null) { navigator.geolocation.clearWatch(watch); watch = null; st.gps = null; $("gpsBtn").textContent = "Min position"; $("gpsBtn").classList.remove("on"); renderGps(); return; }
+  if (watch != null) { gpsOff(); return; }
   $("gpsBtn").classList.add("on"); $("gpsBtn").textContent = "Söker …";
-  let first = true;
-  watch = navigator.geolocation.watchPosition(p => {
-    st.gps = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }; st.gpsT = Date.now();  // v14: fix age
-    const inside = renderGps();
-    // v4: centre the map the first time the position is inside the map (also later, after driving there)
-    if (first && inside) { map.setView([st.gps.lat, st.gps.lon], Math.max(map.getZoom(), 16)); first = false; }
-  }, e => {
-    gpsMsg(GPS_ERR[e.code] || "GPS: " + e.message);
-    err("GPS: " + e.message);
-    if (watch != null) navigator.geolocation.clearWatch(watch);
-    $("gpsBtn").textContent = "Min position"; $("gpsBtn").classList.remove("on"); watch = null;
-  },
-  { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  gpsFirst = true;
+  gpsStart();
 };
+// v21: a temporary error (no signal, slow answer) no longer switches GPS off; only a refused permission does
+let gpsFirst = true;
+function gpsOff() {
+  navigator.geolocation.clearWatch(watch); watch = null; st.gps = null;
+  $("gpsBtn").textContent = "Min position"; $("gpsBtn").classList.remove("on"); renderGps();
+}
+function gpsFix(p) {
+  st.gps = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }; st.gpsT = Date.now();  // v14: fix age
+  const inside = renderGps();
+  // v4: centre the map the first time the position is inside the map (also later, after driving there)
+  if (gpsFirst && inside) { map.setView([st.gps.lat, st.gps.lon], Math.max(map.getZoom(), 16)); gpsFirst = false; }
+}
+function gpsStart() {
+  const id = watch = navigator.geolocation.watchPosition(p => { if (watch === id) gpsFix(p); }, e => {
+    if (watch !== id) return;
+    if (e.code === 1) { gpsOff(); gpsMsg(GPS_ERR[1]); return; }
+    if (!st.gps || Date.now() - st.gpsT > 60000) { $("gpsBtn").textContent = "Söker …"; gpsMsg(GPS_ERR[e.code] || "GPS: " + e.message); }
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  // a rough position (mobile masts, wifi) comes quickly; used only until the GPS answers
+  navigator.geolocation.getCurrentPosition(p => { if (watch === id && !st.gps) gpsFix(p); }, () => {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 20000 });
+}
+// phones may stop the GPS while the screen is off: start it again when the app is back
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && watch != null) { navigator.geolocation.clearWatch(watch); gpsStart(); } });
+
 // ---------- v14: saved positions and roe deer sightings (user 2026-12-13). Stored on this phone only;
 // export as GPX (Garmin BaseCamp, QGIS) or CSV (with SWEREF 99 TM coordinates) to keep or share them.
 const NOTE_KEY = "jaktplan.notes.v1", NOTE_MAX = 80;
@@ -1145,6 +1176,14 @@ document.addEventListener("visibilitychange", async () => {
 });
 $("fitBtn").onclick = fit;
 window.addEventListener("resize", () => map.invalidateSize());
+// v21: the header can grow (long wind text), so the map height follows it
+const headEl = document.querySelector("header");
+const setHead = () => document.documentElement.style.setProperty("--hh", headEl.offsetHeight + "px");
+setHead();
+if (window.ResizeObserver) { new ResizeObserver(setHead).observe(headEl); new ResizeObserver(() => map.invalidateSize()).observe($("mapwrap")); }
+map.invalidateSize();
+$("downBtn").onclick = () => document.querySelector(".cards").scrollIntoView({ behavior: "smooth" });
+headEl.querySelector("h1").onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
 $("baseBtn").onclick = () => setBase(nextBase());
 
 // ---------- controls
@@ -1216,7 +1255,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v21. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
