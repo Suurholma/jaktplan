@@ -14,6 +14,7 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v24 (user 2026-12-24): warns when the phone refuses or does not answer with a position, with steps to fix it.
    v23 (user 2026-12-24): names for more drive areas and two of them joined
    v22 (user 2026-12-24): marsh keeps its original map colours (cut out of the colour of the satar).
    v21 (user 2026-12-23): the map fills the phone screen at the top of the page; GPS keeps trying after a
@@ -180,6 +181,9 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
 #map .tag.minor{font-size:13px;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
 #map{isolation:isolate}/* the map credit line stays below the layer panel */
 @media(max-width:600px){.mapbtn{bottom:46px}}
+/* v24: position warning */
+.gpsmsg{white-space:pre-line;cursor:pointer}
+.mapbtn button.blocked{background:var(--warn);color:var(--panel)}
 /* v21: the map fills the screen under the header; svh = the height with the browser's address bar showing */
 .downbtn{position:absolute;z-index:500;left:10px;bottom:24px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
 #mapwrap,.cards{scroll-margin-top:var(--hh,54px)}
@@ -918,20 +922,26 @@ function renderGps() {
 }
 let watch = null;
 // v3: say why GPS fails right next to the button (v2 printed it at the bottom of the page)
+const IOS = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IOS_APP = /CriOS/.test(navigator.userAgent) ? "Chrome" : "Safari-webbplatser";
+const GPS_SILENT = "Telefonen har inte svarat ännu.\n1. Kommer det upp en fråga om plats? Svara Tillåt.\n2. Kontrollera att "
+  + (IOS ? `Platstjänster är på, och att ${IOS_APP} får använda plats (Inställningar → Integritet och säkerhet → Platstjänster).` : "Plats är på i telefonen.")
+  + "\n3. Gå utomhus, det går snabbare där.";
 const GPS_ERR = {
-  1: /iPhone|iPad/.test(navigator.userAgent)
-    ? "Platsåtkomst nekad. Öppna Inställningar → Integritet och säkerhet → Platstjänster → Safari-webbplatser, välj När appen används och slå på Exakt plats. Prova sedan igen."
-    : "Platsåtkomst nekad. Öppna sidan i webbläsaren, tryck på symbolen vid adressen → Behörigheter → tillåt Plats. Kontrollera också telefonens Inställningar → Appar → webbläsaren → Behörigheter → Plats. Prova sedan igen.",
+  1: IOS
+    ? `Telefonen släpper inte fram din position.\n1. Öppna Inställningar → Integritet och säkerhet → Platstjänster. Slå på.\n2. Välj ${IOS_APP} längre ner på samma sida: När appen används, och slå på Exakt plats.\n3. Stäng appen helt, öppna den igen och svara Tillåt.`
+    : "Telefonen släpper inte fram din position.\n1. Slå på Plats i telefonen.\n2. Öppna Inställningar → Appar → webbläsaren → Behörigheter → Plats. Tillåt, med exakt plats.\n3. Öppna sidan i webbläsaren, tryck på symbolen vid adressen → Behörigheter → Plats → Tillåt.",
   2: "Ingen position just nu, försöker igen. Kontrollera att Plats är på i telefonen, och gå gärna utomhus.",
   3: "GPS har inte svarat ännu, försöker igen. Det går snabbare utomhus."
 };
 const gpsMsg = m => { $("gpsMsg").textContent = m || ""; $("gpsMsg").hidden = !m; };
+$("gpsMsg").onclick = () => gpsMsg("");  // a tap closes the message
 $("gpsBtn").onclick = () => {
   gpsMsg("");
   if (!window.isSecureContext) { gpsMsg("GPS fungerar bara när appen öppnas från webbadressen (https), inte som fil."); return; }
   if (!navigator.geolocation) { gpsMsg("Den här webbläsaren har ingen GPS-funktion."); return; }
   if (watch != null) { gpsOff(); return; }
-  $("gpsBtn").classList.add("on"); $("gpsBtn").textContent = "Söker …";
+  $("gpsBtn").classList.remove("blocked"); $("gpsBtn").classList.add("on"); $("gpsBtn").textContent = "Söker …";
   gpsFirst = true;
   gpsStart();
 };
@@ -947,12 +957,23 @@ function gpsFix(p) {
   // v4: centre the map the first time the position is inside the map (also later, after driving there)
   if (gpsFirst && inside) { map.setView([st.gps.lat, st.gps.lon], Math.max(map.getZoom(), 16)); gpsFirst = false; }
 }
+// v24: say it plainly when the phone refuses the position; also when the app is opened, before anyone needs it
+function gpsBlocked(on) {
+  $("gpsBtn").classList.toggle("blocked", on);
+  if (watch == null) $("gpsBtn").textContent = on ? "Position avstängd" : "Min position";
+  gpsMsg(on ? GPS_ERR[1] : "");
+}
+if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "geolocation" }).then(p => {
+  if (p.state === "denied") gpsBlocked(true);
+  p.onchange = () => { if (p.state === "denied") gpsBlocked(true); else if ($("gpsBtn").classList.contains("blocked")) gpsBlocked(false); };
+}).catch(() => {});  // older phones cannot be asked; they are told when they tap the button
 function gpsStart() {
   const id = watch = navigator.geolocation.watchPosition(p => { if (watch === id) gpsFix(p); }, e => {
     if (watch !== id) return;
-    if (e.code === 1) { gpsOff(); gpsMsg(GPS_ERR[1]); return; }
+    if (e.code === 1) { gpsOff(); gpsBlocked(true); return; }
     if (!st.gps || Date.now() - st.gpsT > 60000) { $("gpsBtn").textContent = "Söker …"; gpsMsg(GPS_ERR[e.code] || "GPS: " + e.message); }
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  setTimeout(() => { if (watch === id && !st.gps && $("gpsMsg").hidden) gpsMsg(GPS_SILENT); }, 12000);  // some phones never answer
   // a rough position (mobile masts, wifi) comes quickly; used only until the GPS answers
   navigator.geolocation.getCurrentPosition(p => { if (watch === id && !st.gps) gpsFix(p); }, () => {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 20000 });
 }
@@ -1258,7 +1279,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v23. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v24. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
