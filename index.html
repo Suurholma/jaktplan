@@ -14,6 +14,7 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v33 (user 2026-12-25): one more own parking spot
    v32 (user 2026-12-25): stands that are not in the chosen plan are hidden from the start; one box under Lager shows them
    v31 (user 2026-12-25): the team's own parking spots and the power line, from the QGIS project; both in the encrypted map block
    v30 (user 2026-12-25): the app opens from the saved copy at once, also with weak coverage; it says when there is no
@@ -1349,7 +1350,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v32. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS 2026-12-25. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v33. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS 2026-12-25. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
