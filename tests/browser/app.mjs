@@ -54,6 +54,7 @@ export const test = base.extend({
       open: () => page.goto(server.url),
       unlock: async (password = TEST_PASSWORD) => { await page.locator("#pw").fill(password); await page.locator("#unlockBtn").tap(); },
       ready: () => expect(page.locator("#optSeg button").first()).toBeVisible({ timeout: 20_000 }),
+      coverage: server.coverage,
       goOffline: async () => { online = false; await server.stop(); },
     });
     if (online) await server.stop();

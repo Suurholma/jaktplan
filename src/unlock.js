@@ -26,10 +26,12 @@ function show(D) { $("lock").hidden = true; $("app").hidden = false; startApp(D)
 async function tryStored() {
   const raw = localStorage.getItem(KEY_STORE);
   if (!raw) return false;
+  let D;
   try {
     const key = await crypto.subtle.importKey("raw", b64d(raw), "AES-GCM", false, ["decrypt"]);
-    show(await openWith(key)); return true;
+    D = await openWith(key);
   } catch (e) { localStorage.removeItem(KEY_STORE); return false; }  // new password or damaged key
+  show(D); return true;  // outside the try: an error in the app itself must not throw away a working key
 }
 $("lockForm").onsubmit = async ev => {
   ev.preventDefault();

@@ -1,8 +1,9 @@
 // Service worker for the Jaktplan app. Edit src/sw.js; build.py writes sw.js and stamps the cache name below.
 // It keeps an offline copy so the app opens without mobile coverage in the forest.
-//  - The page itself: network first (so updates arrive), the saved copy when offline.
+//  - The page itself: the saved copy first, so weak coverage cannot stop it. A new version is fetched in the background
+//    in one piece and is shown the next time the app is opened.
 //  - Map library and fonts: saved copy first (they never change at these addresses).
-//  - SMHI weather: network first; offline, the last forecast that was fetched.
+//  - SMHI weather: network first; with no answer in 6 s, an error or no coverage, the last forecast that was fetched.
 //  - Aerial photo tiles: not saved (too much data); they need coverage.
 const CACHE = "jaktplan-{{cache}}";
 const SHELL = [
@@ -13,7 +14,7 @@ const SHELL = [
 const STATIC_HOSTS = ["cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {  // remove copies from older builds
@@ -34,11 +35,13 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (req.mode === "navigate" || url.origin === location.origin) {
+  if (req.mode === "navigate") {
+    e.respondWith(caches.open(CACHE).then(c => c.match("./")).then(r => r || fetch(req)));
+  } else if (url.origin === location.origin) {
     e.respondWith(fetch(req).then(r => save(req, r))
       .catch(() => caches.match(req).then(r => r || caches.match("./"))));
   } else if (url.hostname.endsWith("smhi.se")) {
-    e.respondWith(fetch(req).then(r => save(req, r)).catch(() => caches.match(req)));
+    e.respondWith(fetch(req, { signal: AbortSignal.timeout(6000) }).then(r => r.ok ? save(req, r) : caches.match(req).then(old => old || r)).catch(() => caches.match(req).then(old => old || Response.error())));
   } else if (STATIC_HOSTS.includes(url.hostname)) {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => save(req, res))));
   }

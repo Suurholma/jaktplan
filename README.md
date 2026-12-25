@@ -66,6 +66,7 @@ GitHub Pages shows what is in the root of the `main` branch.
 1. Commit the source files together with the new `index.html` and `sw.js`, and open a pull request. GitHub then runs the
    checks described in `tests/README.md`.
 2. Merge it. The live page changes after a minute or two.
-3. Phones fetch the new version the next time the app is opened with coverage.
+3. Phones fetch the new version in the background the next time the app is opened with coverage, and show it the time
+   after that. The version number is at the end of "Om planen".
 
 `python build.py --check` changes nothing. It tells you whether `index.html` and `sw.js` match the source files.

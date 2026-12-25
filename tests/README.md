@@ -6,7 +6,7 @@ GitHub runs these on every pull request and every push to `main` (`.github/workf
 |---|---|
 | `npm run published` | Every file in the repository: no coordinates, map files, pictures or unencrypted data, and both encrypted blocks in `index.html` are well formed. |
 | `npm run unit` | Gives the check above broken pages and files, to see that it reports each one. |
-| `npm run browser` | Opens a test copy of the page at phone size: password, all 768 combinations of wind, strength, temperature, drive and plan, 4 to 10 hunters, and opening without coverage. |
+| `npm run browser` | Opens a test copy of the page at phone size: password, all 768 combinations of wind, strength, temperature, drive and plan, 4 to 10 hunters, and opening with weak or no coverage, without a forecast and after a failed start. |
 
 Run them on your own computer (Node 22 or newer), from this folder:
 

@@ -1,5 +1,7 @@
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v30 (user 2026-12-25): the app opens from the saved copy at once, also with weak coverage; it says when there is no
+        forecast, when the wind is manual and when a measured wind is old; a failed start no longer forgets the password.
    v29 (user 2026-12-25): position on iPhone - an old position is no longer shown as the current one, "Spara position" says
         when the phone does not answer, and the steps to allow the position follow Apple's current settings.
    v28 (user 2026-12-24): one more pair of stands merged
