@@ -5,7 +5,7 @@
 //  - Map library and fonts: saved copy first (they never change at these addresses).
 //  - SMHI weather: network first; with no answer in 6 s, an error or no coverage, the last forecast that was fetched.
 //  - Aerial photo tiles: not saved (too much data); they need coverage.
-const CACHE = "jaktplan-455b975dcb93";
+const CACHE = "jaktplan-99f1f9b7dd3f";
 const SHELL = [
   "./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
