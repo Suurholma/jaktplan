@@ -1,0 +1,9 @@
+# The built files and the encrypted data must stay byte for byte as they are
+index.html     -text
+sw.js          -text
+data/*.enc.json -text -diff
+# Everything written by hand has plain line endings on every computer
+src/*          text eol=lf
+data/info.json text eol=lf
+*.py           text eol=lf
+*.md           text eol=lf

@@ -1,10 +1,10 @@
-// Service worker for the Jaktplan app (copied into app_v3/site/sw.js by 09_build_app_v3.py).
+// Service worker for the Jaktplan app. Edit src/sw.js; build.py writes sw.js and stamps the cache name below.
 // It keeps an offline copy so the app opens without mobile coverage in the forest.
 //  - The page itself: network first (so updates arrive), the saved copy when offline.
 //  - Map library and fonts: saved copy first (they never change at these addresses).
 //  - SMHI weather: network first; offline, the last forecast that was fetched.
 //  - Aerial photo tiles: not saved (too much data); they need coverage.
-const CACHE = "jaktplan-20261224-131249";
+const CACHE = "jaktplan-eede950b2f1b";
 const SHELL = [
   "./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",

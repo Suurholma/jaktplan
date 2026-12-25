@@ -1,0 +1,187 @@
+/* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
+   Forest green header, paper cards, blaze orange for the model's suggestions.
+   v28 (user 2026-12-24): one more pair of stands merged
+   v27 (user 2026-12-24): stands at the same spot are now one stand as in QGIS
+   v26 (user 2026-12-24): parked trucks removed from the points
+   v25 (user 2026-12-24): dog collars removed from the points
+   v24 (user 2026-12-24): warns when the phone refuses or does not answer with a position, with steps to fix it.
+   v23 (user 2026-12-24): names for more drive areas and two of them joined
+   v22 (user 2026-12-24): marsh keeps its original map colours (cut out of the colour of the satar).
+   v21 (user 2026-12-23): the map fills the phone screen at the top of the page; GPS keeps trying after a
+        temporary error, shows a rough position first, and its dot differs from the blue stands.
+   v20 (user 2026-12-23): map layers from the QGIS project - named drive areas (satar), roads, paths, salt licks,
+        tower, dens and the 1:10 000 map. Encrypted in a block of their own (d-mapenc). Model unchanged (v12).
+   v19 (user 2026-12-23): plans from model v12, computed for the new boundary. A permanent stand up to EDGE_M outside the
+        line is within the GPS and map error: it is shown as a note, not as an error.
+   v18 (user 2026-12-23): the new hunting boundary and the crossed-out areas from the paper maps are drawn, and
+        stands or a release point outside them are marked. The plans are still model v11 (old boundary).
+   v17 (user 2026-12-17): plans from model v11 - 70 permanent stands: the 33 Garmin stands plus 37 digitized
+        from a Min karta screenshot (named M01-M37).
+   v16 (user 2026-12-17): plans from model v10 - land cover NMD 2023 and tall canopy from its laser object
+        cover (scanned 2018-2023) instead of NMD 2018 and the 2018 aerial-photo canopy. "Om planen" says so.
+   v15 (user 2026-12-14): the card says how many saved items are not exported yet, and an exported GPX or CSV
+        can be imported again (new phone, a friend's sightings); items already in the list are skipped.
+   v14 (user 2026-12-13): "Spara position" and "Observation" (roe deer seen: place from GPS or a tap on the map,
+        time, number, which way they went, note). Saved on this phone only, drawn on the map (layer "Positioner
+        och observationer") and exported as GPX or CSV. Optional "Blöt mark" layer from the SLU soil moisture map
+        when the build has it (model v9: open wet ground is a poorer bed).
+   v13: model v8 (user 2026-12-12, after three dog tracks): dog reach 50/50, loops end within 300 m of the
+        jump point, and in light wind the dog may search in any direction - the search area is a full ring
+        and no release line is drawn.
+   v12: model v7 - no stand more than 50 m behind the release line (user 2026-12-11); permanent stands
+        behind it get the status "Mer än 50 m bakom släpplinjen".
+   v11: model v6 - parking at junctions and road ends (or the user's own spots), stands drawn as 20 m areas,
+        40 m shot from anywhere in the area (60 m cover), danger range + 40 m, a "Möjliga parkeringar" layer.
+   v10: the dog's name is saved with each "Redan jagat" mark and shown in the hunt lists.
+   v9: "Redan jagat" button on every drive card, in any view; marks the drive shown as hunted today.
+   v8: model v5 (canopy, conifers, hills 2-4.9x). Hunted ground fades over FADE_DAYS and counts out to REACH_M;
+       a season counter shows how often the ground was driven since 1 October.
+   Map on top, cards below in one column; side by side on wide screens.
+   v7: "Markera som jagat" (user 2026-12-09): ground driven earlier today is disturbed - drives sharing it are
+       marked "störd" and never picked by default; ground from the previous hunt day is "jagad" and avoided
+       unless it is the best drive in that wind. Saved on the phone only.
+   v6: model v4 (behaviour mix, literature first): two-step dog search area, rewritten "Om planen".
+   v5: the map shows only what you need by default; a layer panel (like QGIS) turns the rest on,
+   and doubles as the legend. Manned stands carry a name tag; other names show when zoomed in. */
+:root{--bg:#eef0ea;--panel:#fff;--ink:#18221b;--muted:#5b6a60;--line:#d7ddd5;--note:#fff4ec;
+--forest:#1d3527;--leaf:#2f6b45;--blaze:#ff6a13;--warn:#9a2b1a;--sky:#2f6fd6;--sel:#1d3527;--sel-line:#1d3527}
+@media(prefers-color-scheme:dark){:root{--bg:#101a14;--panel:#17241b;--ink:#e8eee8;--muted:#9fb0a4;--line:#2a3a2f;--note:#2a1d12;--warn:#ff8f7a;--sel:#3f7d57;--sel-line:#7fbf95}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:hidden}
+header{background:var(--forest);color:#f2f5ef;display:flex;align-items:center;gap:12px;padding:10px 14px;position:sticky;top:0;z-index:1000}
+header h1{font:700 22px/1.05 "Barlow Condensed",system-ui,sans-serif;margin:0;flex:1}
+.wbadge{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:999px;padding:3px 12px 3px 6px;font-weight:600;white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+#mapwrap{position:relative;height:56vh;min-height:320px;background:#c9cfc4}
+#map{position:absolute;inset:0;background:#c9cfc4}
+.mapbtn{position:absolute;z-index:500;right:10px;bottom:24px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.mapbtn button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
+.mapbtn button.on{background:var(--sky);color:#fff}
+.cards{padding:12px;display:grid;gap:12px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font:700 20px/1.1 "Barlow Condensed",system-ui,sans-serif;margin:0 0 10px}
+.sub{color:var(--muted);font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.chip{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--sel);border-color:var(--sel-line);color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.big{font:700 30px/1.05 "Barlow Condensed",system-ui,sans-serif}
+.wind{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:center;margin-top:10px}
+.wind svg{grid-row:span 2}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.compass{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.compass button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:600 15px Barlow,system-ui,sans-serif}
+.compass button[aria-pressed=true]{background:var(--blaze);border-color:var(--blaze);color:#fff}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 24px Barlow,system-ui,sans-serif}
+.stand{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.stand:last-child{border-bottom:0}
+.num{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 18px "Barlow Condensed",system-ui,sans-serif;background:var(--leaf)}
+.num.new{background:var(--blaze);border-radius:7px;transform:rotate(45deg);width:32px;height:32px;margin-left:3px}.num.new span{transform:rotate(-45deg)}
+.stand b{font-weight:600}
+a{color:var(--sky);font-weight:600}
+.stand a{white-space:nowrap;padding:8px 0;display:inline-block}
+.note{border-left:4px solid var(--blaze);padding:6px 10px;margin:10px 0 0;font-size:14px;background:var(--note)}
+.warn{color:var(--warn)}
+.mk.out{box-shadow:0 0 0 4px #c00000!important}
+/* v7: drives on ground hunted today (störd) or at the previous hunt (jagad) */
+.seg button.stord:not([aria-pressed=true]){opacity:.5;text-decoration:line-through}
+.seg button.jagad:not([aria-pressed=true]){border-style:dashed;border-color:var(--blaze)}
+.hunts{margin:10px 0 0;font-size:14px}
+.hunts button[data-undo]{border:0;background:none;color:var(--blaze);font:600 14px Barlow,system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:0 4px;min-height:32px}
+.markrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 6px}
+.markrow .chip{margin:0}
+.dog{font:500 15px Barlow,system-ui,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:9em;background:var(--panel);color:var(--ink);margin-left:4px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:2px}.bar i{display:block;height:100%;background:var(--leaf)}
+.bar.b i{background:var(--blaze)}
+details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sans-serif;min-height:36px;display:flex;align-items:center}
+.plist{columns:2;column-gap:16px;font-size:14px}
+.plist div{break-inside:avoid;padding:2px 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend div{display:flex;align-items:center;gap:8px;font-size:14px;padding:2px 0}
+.legend i{flex:none;width:18px;height:12px;border-radius:2px;display:inline-block}
+#err{color:var(--warn);font-size:13px;white-space:pre-wrap}
+[hidden]{display:none!important}
+/* v3: password lock and GPS message */
+#lock{min-height:calc(100vh - 54px);display:flex;align-items:center;justify-content:center;padding:20px}
+.lockbox{width:100%;max-width:380px}
+.lockbox input[type=password]{width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:500 17px Barlow,system-ui,sans-serif;margin:8px 0}
+.lockbox label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.lockbox input[type=checkbox]{width:22px;height:22px}
+.lockbox button{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--sel);color:#fff;font:600 17px Barlow,system-ui,sans-serif;margin-top:6px;cursor:pointer}
+.gpsmsg{max-width:240px;background:var(--panel);color:var(--ink);border-left:4px solid var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+/* map markers */
+.mk{display:grid;place-items:center;font:700 15px "Barlow Condensed",system-ui,sans-serif;color:#fff}
+.mk-perm{width:30px;height:30px;border-radius:50%;background:#2f6b45;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mk-new{width:24px;height:24px;background:#ff6a13;border:2px solid #fff;transform:rotate(45deg);box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mk-new span{transform:rotate(-45deg)}
+.mk-hint{width:14px;height:14px;background:#ff6a13;border:1.5px solid #fff;transform:rotate(45deg);opacity:.75}
+.mk-sq{width:12px;height:12px;background:#4b544b;border:1.5px solid #fff;flex:none}
+.mk-sq.off{background:#b9bdb6}
+.mk-lbl{font:600 12px Barlow,system-ui,sans-serif;color:#1b1b1b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap}
+.mk-rel{font-size:32px;line-height:32px;color:#2f6fd6;text-shadow:0 0 3px #fff,0 0 6px #fff}
+.mk-park{width:24px;height:24px;border-radius:5px;background:#2f6fd6;color:#fff;border:2px solid #fff;font:700 15px Barlow,system-ui,sans-serif;display:grid;place-items:center}
+.leaflet-container{font:14px Barlow,system-ui,sans-serif}
+/* v5: map controls, layer panel, name tags */
+.mapctl{position:absolute;z-index:600;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.mapctl button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer}
+.mapctl button[aria-expanded=true]{background:var(--sel);color:#fff}
+.mapctl svg{flex:none}
+.layerpanel{position:absolute;z-index:650;top:10px;right:10px;width:min(270px,calc(100% - 64px));max-height:calc(100% - 20px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:12px;padding:6px 12px 10px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.layerpanel .head{display:flex;align-items:center;justify-content:space-between;font:700 18px/1 "Barlow Condensed",system-ui,sans-serif;min-height:40px}
+.layerpanel .head button{width:40px;height:40px;border:0;background:transparent;color:var(--ink);font:400 26px/1 Barlow,system-ui,sans-serif;cursor:pointer}
+.layerpanel label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}
+.layerpanel input{width:20px;height:20px;flex:none;accent-color:var(--leaf)}
+.layerpanel .lg{display:flex;align-items:center;gap:10px;min-height:30px;font-size:14px;color:var(--muted)}
+.layerpanel hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.sw{flex:none;width:22px;height:14px;border-radius:3px;display:inline-block}
+.sw.sq{width:12px;height:12px;margin:0 5px;background:#4b544b;border:1.5px solid #fff;border-radius:0;box-shadow:0 0 0 1px #4b544b}
+.sw.dia{width:11px;height:11px;margin:0 5px;background:#ff6a13;border:1.5px solid #fff;border-radius:2px;transform:rotate(45deg);box-shadow:0 0 0 1px #ff6a13}
+.sw.ring{width:18px;height:18px;margin:0 2px;border-radius:50%;background:#2f6b45;border:2px solid #fff;box-shadow:0 0 0 1px #2f6b45}
+.mkw{position:relative;width:100%;height:100%;display:grid;place-items:center}
+.tag{position:absolute;left:calc(100% + 3px);top:50%;transform:translateY(-50%);white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;
+  background:rgba(255,255,255,.92);color:#15201a;border-radius:6px;padding:1px 6px;font:600 13px/1.35 Barlow,system-ui,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.tag.minor{background:none;box-shadow:none;padding:0;font-weight:600;font-size:12px;color:#1b1b1b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+#map:not(.near) .tag.minor{display:none}
+/* v14: saved positions and roe deer sightings */
+.mk-pos{width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#2f6fd6;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mk-obs{width:26px;height:26px;border-radius:50%;background:#8a4b14;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6);font-size:14px}
+.obsform{display:grid;gap:8px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px}
+.obsform input[type=text]{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:500 16px Barlow,system-ui,sans-serif}
+.obsform .compass{margin:0}
+.obsitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.obsitem:last-child{border-bottom:0}
+.obsitem button{min-height:38px}
+.picking #map{cursor:crosshair}
+.chip:disabled{opacity:.4;cursor:default}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);height:calc(100vh - 54px)}#mapwrap{height:auto}.cards{overflow:auto}}
+@media(max-width:600px){.plist{columns:1}}
+/* v20: layers from the QGIS project */
+.tx{position:absolute;white-space:nowrap;transform:translate(-50%,-50%);pointer-events:none;text-shadow:-1.5px -1.5px 0 #fff,1.5px -1.5px 0 #fff,-1.5px 1.5px 0 #fff,1.5px 1.5px 0 #fff,0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 0 5px #fff}
+.tx-sat{font:700 25px/1 "Barlow Condensed",system-ui,sans-serif;color:#14181a;letter-spacing:.01em}
+.tx-vag{font:700 13px/1 Barlow,system-ui,sans-serif;color:#1a1a1a}
+.pk{display:flex;align-items:center;height:28px;gap:2px;white-space:nowrap}
+.pk img{width:22px;height:22px;flex:none;filter:drop-shadow(0 0 1.5px #fff)}.pk.salt img{width:14px;height:14px}
+.pk span{font:700 13px/1 Barlow,system-ui,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}.pk.salt span{font-size:11px;font-weight:600}
+.z-mid .tx-vag,.z-mid .pk.salt span,.z-far .pk span{display:none}.z-far .tx-sat{font-size:19px}
+.z-far .pk{width:22px;justify-content:center}.z-far .pk.salt{width:14px}.z-far .pk img{width:14px;height:14px}.z-far .pk.salt img{width:9px;height:9px}
+#map .tag.minor{font-size:13px;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
+#map{isolation:isolate}/* the map credit line stays below the layer panel */
+@media(max-width:600px){.mapbtn{bottom:46px}}
+/* v24: position warning */
+.gpsmsg{white-space:pre-line;cursor:pointer}
+.mapbtn button.blocked{background:var(--warn);color:var(--panel)}
+/* v21: the map fills the screen under the header; svh = the height with the browser's address bar showing */
+.downbtn{position:absolute;z-index:500;left:10px;bottom:24px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
+#mapwrap,.cards{scroll-margin-top:var(--hh,54px)}
+header h1{cursor:pointer}
+@media(max-width:899px){#mapwrap{height:calc(100vh - var(--hh,54px));height:calc(100svh - var(--hh,54px));min-height:240px}}
+@media(max-width:600px){.downbtn{bottom:46px}}
+@media(min-width:900px){.downbtn{display:none}}
+.gpsdot{width:24px;height:24px;border-radius:50%;background:#00a8ff;border:4px solid #fff;box-shadow:0 0 0 2.5px #111,0 2px 8px rgba(0,0,0,.6);position:relative}
+.gpsdot::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:4px solid #00a8ff;animation:gpspulse 1.8s ease-out infinite}
+@keyframes gpspulse{from{transform:scale(.7);opacity:1}to{transform:scale(2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.gpsdot::after{animation:none}}

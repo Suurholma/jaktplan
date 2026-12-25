@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jaktplan</title>
+<meta name="theme-color" content="#1d3527">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+{{style.css}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Jaktplan · Jaktmarken</h1>
+  <div class="wbadge" id="badge" aria-live="polite">–</div>
+</header>
+<div id="lock">
+  <form class="card lockbox" id="lockForm" autocomplete="on">
+    <h2>Lösenord</h2>
+    <p class="sub">Passen och planerna är krypterade. Skriv lösenordet för att öppna appen.</p>
+    <input type="text" name="username" value="jaktplan" autocomplete="username" hidden>
+    <input type="password" id="pw" autocomplete="current-password" aria-label="Lösenord" required>
+    <label><input type="checkbox" id="remember" checked> Kom ihåg på den här telefonen</label>
+    <button type="submit" id="unlockBtn">Öppna</button>
+    <p class="sub warn" id="lockMsg" role="status"></p>
+  </form>
+</div>
+<main id="app" hidden>
+  <div id="mapwrap">
+    <div id="map" role="application" aria-label="Karta över jaktmarken"></div>
+    <div class="mapctl">
+      <button id="layerBtn" type="button" aria-expanded="false" aria-controls="layerPanel">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 18 6.5 10 11 2 6.5Z" fill="currentColor"/><path d="M3.5 10.2 10 13.8l6.5-3.6M3.5 13.7 10 17.3l6.5-3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Lager</button>
+      <button id="baseBtn" type="button">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m3 15 5-5 3 3 2-2 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="baseTxt">Flygfoto</span></button>
+      <button id="fitBtn" type="button">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Drevet</button>
+    </div>
+    <div id="layerPanel" class="layerpanel" hidden>
+      <div class="head">Visa på kartan <button type="button" id="layerClose" aria-label="Stäng">×</button></div>
+      <div id="mapLayers" hidden>
+      <label><input type="checkbox" data-layer="satar"><i class="sw" style="background:rgba(0,153,230,.3);border:1.5px dashed #0a6ea3"></i>Såtar (ungefärliga)</label>
+      <label><input type="checkbox" data-layer="vagar"><i class="sw" style="height:6px;background:#ffd23f;border:1.5px solid #1a1a1a"></i>Vägar</label>
+      <label><input type="checkbox" data-layer="stigar"><i class="sw" style="height:0;border-top:3px dashed #6b3a12;border-radius:0"></i>Skogsvägar och stigar</label>
+      <label><input type="checkbox" data-layer="punkter"><i class="sw" style="background:#0b4fb3;border-radius:50%;width:14px;height:14px;margin:0 4px"></i>Saltsten, torn, gryt och nya pass</label>
+      <hr></div>
+      <label><input type="checkbox" data-layer="search"><i class="sw" style="background:linear-gradient(90deg,rgba(47,111,214,.35) 50%,rgba(47,111,214,.1) 50%);border:1.5px dashed #2f6fd6"></i>Hundens sökområde (mörkt: oftast)</label>
+      <label><input type="checkbox" data-layer="fields"><i class="sw" style="background:rgba(192,57,43,.4)"></i>Säkert skjutfält</label>
+      <label><input type="checkbox" data-layer="scent"><i class="sw" style="background:rgba(142,68,173,.15);border:1.5px dashed #8e44ad"></i>Vittring nedvind om skytten</label>
+      <label><input type="checkbox" data-layer="spare"><i class="sw sq"></i>Övriga permanenta pass</label>
+      <label><input type="checkbox" data-layer="hints"><i class="sw dia"></i>Modellens extra förslag</label>
+      <label><input type="checkbox" data-layer="flights"><i class="sw" style="background:#e07b00;height:3px"></i>Simulerade rådjursflykter</label>
+      <label><input type="checkbox" data-layer="hunted"><i class="sw" style="background:repeating-linear-gradient(45deg,rgba(60,60,60,.55) 0 3px,rgba(60,60,60,.15) 3px 6px)"></i>Jagat område (idag mörkt, förra jakten ljust)</label>
+      <label><input type="checkbox" data-layer="parking"><i class="sw" style="background:#fff;border:2px solid #2f6fd6;border-radius:50%"></i>Möjliga parkeringar</label>
+      <label><input type="checkbox" data-layer="notes"><i class="sw" style="background:#8a4b14;border-radius:50%;width:14px;height:14px;margin:0 4px"></i>Positioner och observationer</label>
+      <label id="wetLbl" hidden><input type="checkbox" data-layer="wet"><i class="sw" style="background:rgba(30,110,170,.55)"></i>Blöt mark (SLU markfuktighet, mörkare = blötare)</label>
+      <hr>
+      <div class="lg"><i class="sw ring"></i>Pass att bemanna (nummer = ordning)</div>
+      <div class="lg"><span class="mk-rel" style="font-size:22px;line-height:14px;width:22px;text-align:center">★</span>Släpp hunden här</div>
+      <div class="lg"><span class="mk-park" style="width:20px;height:20px;font-size:13px;margin:0 1px">P</span>Parkering</div>
+      <div class="lg"><i class="sw" style="background:#d76ea0;opacity:.7"></i>Tomt/trädgård – skjut aldrig hit</div>
+      <div class="lg"><i class="sw" style="border-top:4px solid #00802b;height:0;border-radius:0"></i>Gräns för jaktmarken</div>
+      <div class="lg"><i class="sw" style="background:rgba(200,0,0,.3);border:1.5px solid #c00000"></i>Undantag – ingen jakt här</div>
+      <div class="lg"><i class="sw" style="border:4px solid #c00000;border-radius:50%;width:14px;height:14px;margin:0 4px"></i>Pass utanför jaktmarken – använd inte</div>
+      <div class="lg"><i class="sw" style="background:#58a060"></i>Skog · <i class="sw" style="background:#e3d79c"></i>åker · <i class="sw" style="background:#6ea0cd"></i>vatten</div>
+    </div>
+    <button id="downBtn" class="downbtn" type="button">Vind och plan ↓</button>
+    <div class="mapbtn">
+      <div id="gpsMsg" class="gpsmsg" role="status" hidden></div>
+      <button id="gpsBtn" type="button">Min position</button>
+    </div>
+  </div>
+  <div class="cards">
+    <section class="card">
+      <h2>Vind</h2>
+      <div class="seg" role="group" aria-label="Vindkälla">
+        <button type="button" data-src="forecast" aria-pressed="true">Prognos</button>
+        <button type="button" data-src="obs" aria-pressed="false">Mätt nu</button>
+        <button type="button" data-src="manual" aria-pressed="false">Manuell</button>
+      </div>
+      <div id="srcBody"></div>
+      <div class="wind" id="windNow"></div>
+      <p class="sub" id="scenTxt"></p>
+    </section>
+    <section class="card">
+      <h2>Drev och släpp</h2>
+      <div class="seg" id="optSeg" role="group" aria-label="Drev"></div>
+      <div id="optBody"></div>
+    </section>
+    <section class="card">
+      <h2>Skyttar</h2>
+      <div class="row" style="justify-content:space-between">
+        <div class="stepper"><button type="button" id="nMinus" aria-label="Färre skyttar">−</button><span class="big" id="nVal">6</span><button type="button" id="nPlus" aria-label="Fler skyttar">+</button></div>
+        <div class="seg" role="group" aria-label="Plan">
+          <button type="button" data-plan="A" aria-pressed="true">Permanenta pass</button>
+          <button type="button" data-plan="B" aria-pressed="false">Modellens förslag</button>
+        </div>
+      </div>
+      <div id="covTxt"></div>
+      <div id="standList"></div>
+    </section>
+    <section class="card" id="obsCard">
+      <h2>Positioner och observationer</h2>
+      <div class="row">
+        <button type="button" class="chip" id="posBtn">Spara position</button>
+        <button type="button" class="chip" id="obsBtn">Observation</button>
+      </div>
+      <p class="sub" id="obsMsg" role="status" style="margin:6px 0 0"></p>
+      <div id="obsForm"></div>
+      <div id="obsList"></div>
+      <p class="sub" id="obsUnexp" style="margin:8px 0 0"></p>
+      <div class="row" id="obsExport" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="chip" id="impBtn">Importera GPX/CSV</button>
+        <input type="file" id="impFile" hidden>
+      </div>
+    </section>
+    <section class="card">
+      <details>
+        <summary>Alla permanenta pass i denna vind</summary>
+        <div class="plist" id="permList"></div>
+      </details>
+    </section>
+    <section class="card">
+      <details>
+        <summary>Om planen och osäkerheter</summary>
+        <div class="sub" id="about"></div>
+      </details>
+      <div id="err"></div>
+    </section>
+  </div>
+</main>
+<!-- v3: stands, plans and base map are encrypted (AES-GCM, key from the password with PBKDF2-SHA256) -->
+<script type="application/json" id="d-enc">{{plans.enc.json}}</script>
+<script type="application/json" id="d-mapenc">{{map.enc.json}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{{unlock.js}}
+
+{{app.js}}
+</script>
+</body>
+</html>
