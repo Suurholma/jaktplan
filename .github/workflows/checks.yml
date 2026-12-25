@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+      - name: Published files hold no unencrypted data
+        run: npm run published
+      - name: The check above reports broken files
+        run: npm run unit
+      - name: index.html matches its sources
+        if: hashFiles('build.py') != ''
+        working-directory: .
+        run: python3 build.py --check
+      - run: npx playwright install --with-deps chromium
+      - name: The app works at phone size
+        run: npm run browser

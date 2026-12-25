@@ -18,13 +18,14 @@ encrypted, in any file here.
 | `data/map.enc.json` | The map layers from QGIS, encrypted |
 | `data/info.json` | Two dates shown under "Om planen": when the plans were built, and when the map layers were exported |
 | `build.py` | Puts all of this together |
+| `tests/` | Automatic checks |
 | `index.html`, `sw.js` | **Made by `build.py`. Do not edit these by hand**, the next build overwrites them |
 
 Text such as `{{style.css}}` in the source files marks a place that the build fills in.
 
 ## Change the page
 
-1. Edit the files in `src/`. For a new version, change "App v28" near the end of `src/app.js` and add a line to the
+1. Edit the files in `src/`. For a new version, raise the version ("App v…") near the end of `src/app.js` and add a line to the
    notes at the top of `src/style.css`.
 2. Run `python build.py`. It needs Python 3.9 or newer and nothing else, and it never asks for the password.
 3. To look at it, run `python -m http.server 8000 --bind 127.0.0.1` and open <http://localhost:8000>.
@@ -62,7 +63,8 @@ notice a new password.
 
 GitHub Pages shows what is in the root of the `main` branch.
 
-1. Commit the source files together with the new `index.html` and `sw.js`, and open a pull request.
+1. Commit the source files together with the new `index.html` and `sw.js`, and open a pull request. GitHub then runs the
+   checks described in `tests/README.md`.
 2. Merge it. The live page changes after a minute or two.
 3. Phones fetch the new version the next time the app is opened with coverage.
 

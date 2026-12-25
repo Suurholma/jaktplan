@@ -1,5 +1,7 @@
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v29 (user 2026-12-25): position on iPhone - an old position is no longer shown as the current one, "Spara position" says
+        when the phone does not answer, and the steps to allow the position follow Apple's current settings.
    v28 (user 2026-12-24): one more pair of stands merged
    v27 (user 2026-12-24): stands at the same spot are now one stand as in QGIS
    v26 (user 2026-12-24): parked trucks removed from the points
@@ -173,6 +175,9 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
 @media(max-width:600px){.mapbtn{bottom:46px}}
 /* v24: position warning */
 .gpsmsg{white-space:pre-line;cursor:pointer}
+#placeTxt{white-space:pre-line}
+.gpsdot.old{background:#8a8f88}
+.gpsdot.old::after{display:none}
 .mapbtn button.blocked{background:var(--warn);color:var(--panel)}
 /* v21: the map fills the screen under the header; svh = the height with the browser's address bar showing */
 .downbtn{position:absolute;z-index:500;left:10px;bottom:24px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}

@@ -14,6 +14,8 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v29 (user 2026-12-25): position on iPhone - an old position is no longer shown as the current one, "Spara position" says
+        when the phone does not answer, and the steps to allow the position follow Apple's current settings.
    v28 (user 2026-12-24): one more pair of stands merged
    v27 (user 2026-12-24): stands at the same spot are now one stand as in QGIS
    v26 (user 2026-12-24): parked trucks removed from the points
@@ -187,6 +189,9 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
 @media(max-width:600px){.mapbtn{bottom:46px}}
 /* v24: position warning */
 .gpsmsg{white-space:pre-line;cursor:pointer}
+#placeTxt{white-space:pre-line}
+.gpsdot.old{background:#8a8f88}
+.gpsdot.old::after{display:none}
 .mapbtn button.blocked{background:var(--warn);color:var(--panel)}
 /* v21: the map fills the screen under the header; svh = the height with the browser's address bar showing */
 .downbtn{position:absolute;z-index:500;left:10px;bottom:24px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
@@ -916,7 +921,7 @@ function fit() {
 function renderGps() {
   gpsLayer.clearLayers();
   if (!st.gps) return false;
-  const { lat, lon, acc } = st.gps;
+  const { lat, lon, acc } = st.gps, old = gpsOld();
   if (!map.options.maxBounds.contains([lat, lon])) {
     const c = L.latLngBounds(M.overlay).getCenter();
     const km = map.distance([lat, lon], c) / 1000, kmTxt = km < 10 ? fmt1(km) : String(Math.round(km));
@@ -925,10 +930,11 @@ function renderGps() {
     gpsMsg(`GPS fungerar, men du är utanför kartan. Jaktmarken ligger ${kmTxt} km åt ${dirName(toArea)}. Din position visas när du är inom kartan.`);
     return false;
   }
-  gpsMsg(acc > 100 ? `Ungefärlig position (±${Math.round(acc)} m). Väntar på bättre GPS. Blir den inte bättre: tillåt exakt plats för webbläsaren.` : "");
+  if (!old) gpsMsg(acc > 100 ? `Ungefärlig position (±${Math.round(acc)} m). Väntar på bättre GPS. Blir den inte bättre: tillåt exakt plats för webbläsaren.` : "");
   L.circle([lat, lon], { radius: acc, color: "#2f6fd6", weight: 1, fillOpacity: 0.1, interactive: false }).addTo(gpsLayer);
-  L.marker([lat, lon], { icon: L.divIcon({ className: "", html: '<div class="gpsdot"></div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
+  L.marker([lat, lon], { icon: L.divIcon({ className: "", html: `<div class="gpsdot${old ? " old" : ""}"></div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
     zIndexOffset: 3000, interactive: false, keyboard: false }).addTo(gpsLayer);
+  if (old) { $("gpsBtn").textContent = "Söker …"; gpsMsg(old); return true; }
   if (st.current && st.current.man.length) {
     const [x, y] = toLocal(lat, lon);
     const near = st.current.man.map((s, i) => ({ i, d: Math.hypot(s.x - x, s.y - y), b: bearing(s.x - x, s.y - y) })).sort((a, b) => a.d - b.d)[0];
@@ -939,13 +945,21 @@ function renderGps() {
 let watch = null;
 // v3: say why GPS fails right next to the button (v2 printed it at the bottom of the page)
 const IOS = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const IOS_APP = /CriOS/.test(navigator.userAgent) ? "Chrome" : "Safari-webbplatser";
+// v29: each browser on the iPhone has its own line under Platstjänster; Safari and (by reports) the home
+// screen app share one. Safari also has a setting of its own (Inställningar > Appar > Safari > Plats) that can refuse without asking
+const IOS_OTHER = /CriOS/.test(navigator.userAgent) ? "Chrome" : /FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//.test(navigator.userAgent) ? "webbläsaren" : "";
+const IOS_APP = IOS_OTHER || "Safari-webbplatser";
 const GPS_SILENT = "Telefonen har inte svarat ännu.\n1. Kommer det upp en fråga om plats? Svara Tillåt.\n2. Kontrollera att "
   + (IOS ? `Platstjänster är på, och att ${IOS_APP} får använda plats (Inställningar → Integritet och säkerhet → Platstjänster).` : "Plats är på i telefonen.")
   + "\n3. Gå utomhus, det går snabbare där.";
+const IOS_STEPS = ["Öppna Inställningar → Integritet och säkerhet → Platstjänster. Slå på.",
+  `Välj ${IOS_APP} längre ner på samma sida. Tillåt när appen används och slå på Exakt platsinformation.`,
+  ...(IOS_OTHER ? [] : ["Öppna Inställningar → Appar → Safari → Plats (äldre iPhone: Inställningar → Safari → Plats). Välj Fråga eller Tillåt, inte Neka."]),
+  "Stäng appen helt, öppna den igen och svara Tillåt.",
+  ...(navigator.standalone ? ["Hjälper det inte: öppna sidan i Safari i stället för från hemskärmen."] : [])];
 const GPS_ERR = {
   1: IOS
-    ? `Telefonen släpper inte fram din position.\n1. Öppna Inställningar → Integritet och säkerhet → Platstjänster. Slå på.\n2. Välj ${IOS_APP} längre ner på samma sida: När appen används, och slå på Exakt plats.\n3. Stäng appen helt, öppna den igen och svara Tillåt.`
+    ? "Telefonen släpper inte fram din position.\n" + IOS_STEPS.map((s, i) => `${i + 1}. ${s}`).join("\n")
     : "Telefonen släpper inte fram din position.\n1. Slå på Plats i telefonen.\n2. Öppna Inställningar → Appar → webbläsaren → Behörigheter → Plats. Tillåt, med exakt plats.\n3. Öppna sidan i webbläsaren, tryck på symbolen vid adressen → Behörigheter → Plats → Tillåt.",
   2: "Ingen position just nu, försöker igen. Kontrollera att Plats är på i telefonen, och gå gärna utomhus.",
   3: "GPS har inte svarat ännu, försöker igen. Det går snabbare utomhus."
@@ -963,6 +977,12 @@ $("gpsBtn").onclick = () => {
 };
 // v21: a temporary error (no signal, slow answer) no longer switches GPS off; only a refused permission does
 let gpsFirst = true;
+// v29: Safari says nothing when the positions stop coming (its timeout only covers the first one), so the age is
+// checked here: after GPS_RETRY_MS the phone is asked again, after GPS_OLD_MS the position is shown as old
+const GPS_RETRY_MS = 60000, GPS_OLD_MS = 75000;
+let gpsT0 = 0;  // when the phone was last asked
+const gpsAge = () => st.gps ? Date.now() - st.gpsT : Infinity;
+const gpsOld = () => st.gps && gpsAge() > GPS_OLD_MS ? `Din senaste position är ${Math.max(1, Math.floor(gpsAge() / 60000))} min gammal. Söker igen …` : "";
 function gpsOff() {
   navigator.geolocation.clearWatch(watch); watch = null; st.gps = null;
   $("gpsBtn").textContent = "Min position"; $("gpsBtn").classList.remove("on"); renderGps();
@@ -983,19 +1003,30 @@ if (navigator.permissions && navigator.permissions.query) navigator.permissions.
   if (p.state === "denied") gpsBlocked(true);
   p.onchange = () => { if (p.state === "denied") gpsBlocked(true); else if ($("gpsBtn").classList.contains("blocked")) gpsBlocked(false); };
 }).catch(() => {});  // older phones cannot be asked; they are told when they tap the button
+function gpsNoAnswer(why) {  // with an old position on the map: say how old it is first
+  renderGps();
+  $("gpsBtn").textContent = "Söker …"; gpsMsg([gpsOld(), why].filter(Boolean).join("\n"));
+}
 function gpsStart() {
+  const t0 = gpsT0 = Date.now();
   const id = watch = navigator.geolocation.watchPosition(p => { if (watch === id) gpsFix(p); }, e => {
     if (watch !== id) return;
     if (e.code === 1) { gpsOff(); gpsBlocked(true); return; }
-    if (!st.gps || Date.now() - st.gpsT > 60000) { $("gpsBtn").textContent = "Söker …"; gpsMsg(GPS_ERR[e.code] || "GPS: " + e.message); }
+    if (gpsAge() > GPS_RETRY_MS) gpsNoAnswer(GPS_ERR[e.code] || "GPS: " + e.message);
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
-  setTimeout(() => { if (watch === id && !st.gps && $("gpsMsg").hidden) gpsMsg(GPS_SILENT); }, 12000);  // some phones never answer
+  setTimeout(() => { if (watch === id && !(st.gps && st.gpsT >= t0) && gpsAge() > GPS_OLD_MS && ($("gpsMsg").hidden || gpsOld())) gpsNoAnswer(GPS_SILENT); }, 12000);  // some phones never answer
   // a rough position (mobile masts, wifi) comes quickly; used only until the GPS answers
-  navigator.geolocation.getCurrentPosition(p => { if (watch === id && !st.gps) gpsFix(p); }, () => {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 20000 });
+  navigator.geolocation.getCurrentPosition(p => { if (watch === id && gpsAge() > GPS_RETRY_MS) gpsFix(p); }, () => {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 20000 });
 }
 // phones may stop the GPS while the screen is off: start it again when the app is back
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && watch != null) { navigator.geolocation.clearWatch(watch); gpsStart(); } });
+  if (document.visibilityState === "visible" && watch != null) { gpsRestart(); if (gpsOld()) renderGps(); } });
+function gpsRestart() { navigator.geolocation.clearWatch(watch); gpsStart(); }
+setInterval(() => {
+  if (watch == null || !st.gps || document.visibilityState !== "visible" || gpsAge() <= GPS_RETRY_MS) return;
+  if (Date.now() - gpsT0 > GPS_RETRY_MS) gpsRestart();
+  else if (gpsOld() && $("gpsBtn").textContent !== "Söker …") renderGps();
+}, 5000);
 
 // ---------- v14: saved positions and roe deer sightings (user 2026-12-13). Stored on this phone only;
 // export as GPX (Garmin BaseCamp, QGIS) or CSV (with SWEREF 99 TM coordinates) to keep or share them.
@@ -1018,12 +1049,14 @@ function noteName(o) {
 }
 
 // one GPS fix: the running "Min position" fix if it is recent, else ask the phone once
-function getFix() {
+// onWait is called with a text if the phone has not answered: a permission question left open never times out
+function getFix(onWait) {
   return new Promise((ok, fail) => {
     if (st.gps && st.gpsT && Date.now() - st.gpsT < 30000) return ok({ ...st.gps });
     if (!window.isSecureContext || !navigator.geolocation) return fail(new Error("GPS fungerar bara när appen öppnas från webbadressen (https)."));
-    navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }),
-      e => fail(new Error(GPS_ERR[e.code] || e.message)), { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+    const wait = setTimeout(() => onWait(GPS_SILENT), 12000);
+    navigator.geolocation.getCurrentPosition(p => { clearTimeout(wait); ok({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); },
+      e => { clearTimeout(wait); fail(new Error(e.code === 1 ? GPS_ERR[1] : "Telefonen hittade ingen position. Gå utomhus och tryck på Min position (GPS) igen, eller välj Tryck på kartan.")); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
   });
 }
 function renderNotes() {
@@ -1075,11 +1108,13 @@ function openForm(kind) {
   const setPlace = p => { f.place = p; $("oSave").disabled = false;
     $("placeTxt").textContent = p.src === "gps" ? `GPS-position, noggrannhet ±${Math.round(p.acc)} m.` : "Plats satt på kartan."; };
   $("obsForm").querySelector('[data-place="gps"]').onclick = async () => {
+    const ask = f.ask = {}, mine = () => f.ask === ask;  // v29: a late answer must not replace a place chosen on the map
     $("placeTxt").textContent = "Söker GPS …";
-    try { const p = await getFix(); setPlace({ ...p, src: "gps" }); } catch (e) { $("placeTxt").textContent = e.message; }
+    try { const p = await getFix(m => { if (mine()) $("placeTxt").textContent = m; }); if (mine()) setPlace({ ...p, src: "gps" }); }
+    catch (e) { if (mine()) $("placeTxt").textContent = e.message; }
   };
   $("obsForm").querySelector('[data-place="map"]').onclick = () => {
-    $("placeTxt").textContent = "Tryck på kartan där det var.";
+    f.ask = null; $("placeTxt").textContent = "Tryck på kartan där det var.";
     $("app").classList.add("picking"); $("mapwrap").scrollIntoView({ behavior: "smooth" });
     st.pickCb = latlng => { setPlace({ lat: latlng.lat, lon: latlng.lng, acc: null, src: "karta" }); $("obsCard").scrollIntoView({ behavior: "smooth" }); };
   };
@@ -1091,7 +1126,7 @@ function openForm(kind) {
       $("obsForm").querySelectorAll("[data-od]").forEach(c => c.setAttribute("aria-pressed", f.dir === +c.dataset.od * 45));
     });
   }
-  const close = () => { $("obsForm").innerHTML = ""; st.pickCb = null; $("app").classList.remove("picking"); };
+  const close = () => { f.ask = null; $("obsForm").innerHTML = ""; st.pickCb = null; $("app").classList.remove("picking"); };
   $("oCancel").onclick = close;
   $("oSave").onclick = () => {
     const [hh, mm] = ($("oTime").value || hhmm).split(":").map(Number), t = new Date(); t.setHours(hh, mm, 0, 0);
@@ -1295,7 +1330,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v28. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v29. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
