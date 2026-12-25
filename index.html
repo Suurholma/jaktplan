@@ -14,6 +14,8 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v30 (user 2026-12-25): the app opens from the saved copy at once, also with weak coverage; it says when there is no
+        forecast, when the wind is manual and when a measured wind is old; a failed start no longer forgets the password.
    v29 (user 2026-12-25): position on iPhone - an old position is no longer shown as the current one, "Spara position" says
         when the phone does not answer, and the steps to allow the position follow Apple's current settings.
    v28 (user 2026-12-24): one more pair of stands merged
@@ -360,10 +362,12 @@ function show(D) { $("lock").hidden = true; $("app").hidden = false; startApp(D)
 async function tryStored() {
   const raw = localStorage.getItem(KEY_STORE);
   if (!raw) return false;
+  let D;
   try {
     const key = await crypto.subtle.importKey("raw", b64d(raw), "AES-GCM", false, ["decrypt"]);
-    show(await openWith(key)); return true;
+    D = await openWith(key);
   } catch (e) { localStorage.removeItem(KEY_STORE); return false; }  // new password or damaged key
+  show(D); return true;  // outside the try: an error in the app itself must not throw away a working key
 }
 $("lockForm").onsubmit = async ev => {
   ev.preventDefault();
@@ -669,6 +673,7 @@ async function loadForecast() {
     const now = new Date();
     const prev = st.day && st.day.toDateString();  // keep the day the user picked, if still ahead
     st.days = days.filter(d => { const end = new Date(d); end.setHours(14, 0, 0, 0); return end > now; }).slice(0, 8);
+    if (!st.days.length) throw new Error("den sparade prognosen är för gammal");
     st.day = st.days.find(d => d.toDateString() === prev) || st.days.find(d => [3, 6].includes(d.getDay())) || st.days[0];
   } catch (e) { st.fc = null; st.fcErr = "Kunde inte hämta SMHI-prognosen (" + e.message + "). Välj Manuell vind."; }
 }
@@ -715,12 +720,12 @@ function renderSource() {
     el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { st.day = st.days[+b.dataset.day]; renderAll(); });
   } else if (st.src === "obs") {
     el.innerHTML = st.obs.map(o => o.err ? `<p class="sub">${esc(o.name)}: ingen data</p>` :
-      `<p style="margin:8px 0"><b>${esc(o.name)}</b> <span class="sub">(${o.km} km bort, kl ${esc(o.time.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }))})</span><br>
+      `<p style="margin:8px 0"><b>${esc(o.name)}</b> <span class="sub">(${o.km} km bort, mätt ${esc(stamp(o.time))})</span>${Date.now() - o.time > 2 * 3600e3 ? ` <b class="warn">Gammal mätning</b>` : ""}<br>
        från ${dirName(o.dir)} ${Math.round(o.dir)}°, ${fmt1(o.ms)} m/s, ${fmt1(o.t)} °C</p>`).join("") +
       `<p class="note">Stationerna står 13–25 km bort och planen använder den första. Känn efter vinden på plats och välj Manuell om den skiljer sig.</p>`;
   } else {
     const m = st.manual;
-    el.innerHTML = `<p class="sub" style="margin:10px 0 0">Vinden kommer FRÅN:</p><div class="compass">${DIRS.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${Math.round(m.dir / 22.5) % 16 === i}">${d}</button>`).join("")}</div>
+    el.innerHTML = `${st.fc ? "" : `<p class="note warn"><b>Ingen prognos.</b> Planen följer vinden du väljer här. Kontrollera att den stämmer med vinden på plats.</p>`}<p class="sub" style="margin:10px 0 0">Vinden kommer FRÅN:</p><div class="compass">${DIRS.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${Math.round(m.dir / 22.5) % 16 === i}">${d}</button>`).join("")}</div>
       <div class="seg">${WCLS.map((w, i) => `<button type="button" data-wc="${i}" aria-pressed="${m.wc === i}">${w}</button>`).join("")}</div>
       <div class="seg" style="margin-top:6px">${TCLS.map((w, i) => `<button type="button" data-tc="${i}" aria-pressed="${m.tc === i}">${w}</button>`).join("")}</div>`;
     el.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { m.dir = +b.dataset.d * 22.5; save(); renderAll(); });
@@ -763,7 +768,7 @@ function renderAll() {
   const optName = i => sc.opts[i].kind === "permanent" ? "Drev " + (i + 1) : "Modellens område";
   const [clen, chalf] = scentCone(w.ms, w.steady);
   const down = (w.dir + 180) % 360;
-  $("badge").innerHTML = `${arrowSvg(w.dir, 26, "#ffb37f")}<span>${dirName(w.dir)} ${fmt1(w.ms)} m/s</span>`;
+  $("badge").innerHTML = `${arrowSvg(w.dir, 26, "#ffb37f")}<span>${st.src === "manual" ? "Manuell: " : ""}${dirName(w.dir)} ${fmt1(w.ms)} m/s</span>`;
   $("windNow").innerHTML = `${arrowSvg(w.dir, 60, "#ff6a13")}<div class="big">från ${dirName(w.dir)} · ${fmt1(w.ms)} m/s</div>
     <div class="sub">${Math.round(w.dir)}° · ${fmt1(w.t)} °C${w.g != null ? ` · byar ${fmt1(w.g)} m/s` : ""}${w.steady < 0.99 ? ` · stadighet ${w.steady.toFixed(2)}` : ""} · vittring ca ${clen} m ±${chalf}°</div>`;
   $("scenTxt").textContent = `Planen är beräknad för vind från ${DIRS[sk.d]} (${sk.d * 22.5}°), ${WCLS[sk.wc]}, ${TCLS[sk.tc]}.`;
@@ -1264,7 +1269,7 @@ $("baseBtn").onclick = () => setBase(nextBase());
 // ---------- controls
 document.querySelectorAll("[data-src]").forEach(b => b.onclick = async () => {
   st.src = b.dataset.src;
-  if (st.src === "obs" && !st.obs.length) { $("srcBody").innerHTML = '<p class="sub">Hämtar …</p>'; await loadObs(); }
+  if (st.src === "obs") { $("srcBody").innerHTML = '<p class="sub">Hämtar …</p>'; await loadObs(); }
   renderAll(); fit();
 });
 document.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => { st.plan = b.dataset.plan; save(); renderAll(); });
@@ -1330,7 +1335,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v29. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v30. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt och nya pass) från QGIS 2026-12-23. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
