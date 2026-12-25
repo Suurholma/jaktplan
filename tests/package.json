@@ -1,0 +1,15 @@
+{
+  "name": "jaktplan-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "published": "node check-published.mjs",
+    "unit": "node --test unit/*.test.mjs",
+    "browser": "playwright test",
+    "test": "npm run published && npm run unit && npm run browser"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "leaflet": "1.9.4"
+  }
+}
