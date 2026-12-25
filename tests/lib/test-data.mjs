@@ -84,6 +84,8 @@ export function makeTestData() {
       punkter: [["Saltsten", "Testsalt", ...toLatLon(1600, 1650)],
                 ["Pass GPS 1", "Testpass nytt", ...toLatLon(500, 2400)],
                 ["Pass GPS 1", "Testpass samma", ...toLatLon(perm[3].x + 2, perm[3].y)]],  // already a stand: the app leaves it out
+      parkering: [toLatLon(700, 700), toLatLon(2200, 1500)],
+      kraft: [[toLatLon(100, 200), toLatLon(1400, 1700), toLatLon(2900, 1900)]],
       samma: Object.fromEntries(SECOND_POINTS.map(([kept], k) => [perm[GRID + k].name, perm[kept].name])),
     },
   };

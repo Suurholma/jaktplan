@@ -41,6 +41,7 @@ async function openManual(app) {
   await app.page.evaluate(() => {
     document.querySelector('[data-src="manual"]').click();
     const hints = document.querySelector('[data-layer="hints"]'); if (!hints.checked) hints.click();  // draw the model's extra spots too
+    const spare = document.querySelector('[data-layer="spare"]'); if (!spare.checked) spare.click();  // and the stands outside the plan
   });
 }
 const press = (page, ...selectors) => page.evaluate(list => list.forEach(s => document.querySelector(s).click()), selectors);
