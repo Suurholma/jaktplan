@@ -14,6 +14,7 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v32 (user 2026-12-25): stands that are not in the chosen plan are hidden from the start; one box under Lager shows them
    v31 (user 2026-12-25): the team's own parking spots and the power line, from the QGIS project; both in the encrypted map block
    v30 (user 2026-12-25): the app opens from the saved copy at once, also with weak coverage; it says when there is no
         forecast, when the wind is manual and when a measured wind is old; a failed start no longer forgets the password.
@@ -243,14 +244,14 @@ header h1{cursor:pointer}
       <label><input type="checkbox" data-layer="satar"><i class="sw" style="background:rgba(0,153,230,.3);border:1.5px dashed #0a6ea3"></i>Såtar (ungefärliga)</label>
       <label><input type="checkbox" data-layer="vagar"><i class="sw" style="height:6px;background:#ffd23f;border:1.5px solid #1a1a1a"></i>Vägar</label>
       <label><input type="checkbox" data-layer="stigar"><i class="sw" style="height:0;border-top:3px dashed #6b3a12;border-radius:0"></i>Skogsvägar och stigar</label>
-      <label><input type="checkbox" data-layer="punkter"><i class="sw" style="background:#0b4fb3;border-radius:50%;width:14px;height:14px;margin:0 4px"></i>Saltsten, torn, gryt och nya pass</label>
+      <label><input type="checkbox" data-layer="punkter"><i class="sw" style="background:#0b4fb3;border-radius:50%;width:14px;height:14px;margin:0 4px"></i>Saltsten, torn och gryt</label>
       <label id="ownparkLbl" hidden><input type="checkbox" data-layer="ownpark"><span class="mk-park own" style="margin:0 2px">P</span>Egna parkeringar</label>
       <label id="kraftLbl" hidden><input type="checkbox" data-layer="kraft"><i class="sw" style="height:10px;border-radius:0;background:linear-gradient(#37474f,#37474f) center/100% 2px no-repeat,repeating-linear-gradient(90deg,transparent 0 5px,#37474f 5px 7px,transparent 7px 11px)"></i>Kraftledning</label>
       <hr></div>
       <label><input type="checkbox" data-layer="search"><i class="sw" style="background:linear-gradient(90deg,rgba(47,111,214,.35) 50%,rgba(47,111,214,.1) 50%);border:1.5px dashed #2f6fd6"></i>Hundens sökområde (mörkt: oftast)</label>
       <label><input type="checkbox" data-layer="fields"><i class="sw" style="background:rgba(192,57,43,.4)"></i>Säkert skjutfält</label>
       <label><input type="checkbox" data-layer="scent"><i class="sw" style="background:rgba(142,68,173,.15);border:1.5px dashed #8e44ad"></i>Vittring nedvind om skytten</label>
-      <label><input type="checkbox" data-layer="spare"><i class="sw sq"></i>Övriga permanenta pass</label>
+      <label><input type="checkbox" data-layer="spare"><i class="sw sq"></i>Övriga pass (inte i planen)</label>
       <label><input type="checkbox" data-layer="hints"><i class="sw dia"></i>Modellens extra förslag</label>
       <label><input type="checkbox" data-layer="flights"><i class="sw" style="background:#e07b00;height:3px"></i>Simulerade rådjursflykter</label>
       <label><input type="checkbox" data-layer="hunted"><i class="sw" style="background:repeating-linear-gradient(45deg,rgba(60,60,60,.55) 0 3px,rgba(60,60,60,.15) 3px 6px)"></i>Jagat område (idag mörkt, förra jakten ljust)</label>
@@ -458,12 +459,13 @@ const store = (() => { try { return JSON.parse(localStorage.getItem("jaktplan.v1
 const st = { src: "forecast", n: store.n || 6, plan: store.plan || "A", base: store.base20 || (D.map ? "karta" : "terrain"), opt: 0,
              fc: null, obs: [], day: null, manual: store.manual || { dir: 225, wc: 1, tc: 1 }, gps: null, current: null };
 // v5: optional map layers; the essentials (stands to man, release, parking, boundary) are always shown
-const LAYER_DEFAULTS = { search: true, fields: true, scent: false, spare: true, hints: false, flights: false, hunted: true, parking: false,
+const LAYER_DEFAULTS = { search: true, fields: true, scent: false, spare: false, hints: false, flights: false, hunted: true, parking: false,
                          notes: true, wet: false,  // v14
                          satar: true, vagar: true, stigar: true, punkter: true,  // v20
                          ownpark: true, kraft: true };  // v31
 st.layers = { ...LAYER_DEFAULTS, ...(store.layers || {}) };
-const save = () => { try { localStorage.setItem("jaktplan.v1", JSON.stringify({ n: st.n, plan: st.plan, base20: st.base, manual: st.manual, layers: st.layers })); } catch (e) {} };
+if (!store.v32) st.layers.spare = false;  // v32: hidden from the start, once also on phones that had saved it as shown
+const save = () => { try { localStorage.setItem("jaktplan.v1", JSON.stringify({ n: st.n, plan: st.plan, base20: st.base, manual: st.manual, layers: st.layers, v32: true })); } catch (e) {} };
 
 // ---------- v8: hunted ground (from v7, changed 2026-12-10 after reports/Roe deer behaviour in hound drives.md).
 // "Markera som jagat" saves the 100 m squares (SWEREF 99 TM) the drive's simulated flights passed through.
@@ -596,8 +598,8 @@ const edgeNote = (x, y) => { const d = groundDist(x, y); return d > 1.5 && d <= 
 const groups = {};
 // v14: "wet" (SLU soil moisture, drawn once) and "notes" (saved positions and sightings, drawn by renderNotes) are
 // not cleared by renderAll
-const KEEP_GROUPS = ["wet", "notes", "satar", "vagar", "stigar", "punkter", "ownpark", "kraft"];  // v20: the map layers are drawn once
-for (const id of ["satar", "stigar", "vagar", "punkter", "ownpark", "kraft", "wet", "search", "flights", "fields", "scent", "spare", "hints", "hunted", "parking", "notes"]) groups[id] = L.layerGroup();
+const KEEP_GROUPS = ["wet", "notes", "satar", "vagar", "stigar", "punkter", "newpass", "ownpark", "kraft"];  // v20: the map layers are drawn once
+for (const id of ["satar", "stigar", "vagar", "punkter", "newpass", "ownpark", "kraft", "wet", "search", "flights", "fields", "scent", "spare", "hints", "hunted", "parking", "notes"]) groups[id] = L.layerGroup();
 if (D.wet) { $("wetLbl").hidden = false; L.imageOverlay(D.wet, M.overlay, { opacity: 0.8, interactive: false, attribution: "Markfuktighet: SLU" }).addTo(groups.wet); }
 // v20: areas, paths and roads lie under the plan; names lie above it
 const vagLines = [];
@@ -625,7 +627,7 @@ if (G) {
     if (pass && S.perm.some(p => Math.hypot(p.x - x, p.y - y) < 5)) return;  // already a stand in the model
     L.marker([la, lo], { zIndexOffset: salt ? -400 : -200, icon: L.divIcon({ className: "", iconSize: [28, 28], iconAnchor: [salt ? 7 : 11, 14],
       html: `<div class="pk${salt ? " salt" : ""}"><img src="${G.ikon[k]}" alt=""><span style="color:${PFARG[k] || "#222"}">${esc(n)}</span></div>` }) })
-      .bindPopup(`<b>${esc(n)}</b><br>${pass ? "Pass som inte är med i modellen ännu" : esc(k)}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=walking" target="_blank" rel="noopener">Navigera</a>`).addTo(groups.punkter); });
+      .bindPopup(`<b>${esc(n)}</b><br>${pass ? "Pass som inte är med i modellen ännu" : esc(k)}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=walking" target="_blank" rel="noopener">Navigera</a>`).addTo(pass ? groups.newpass : groups.punkter); });
   // v31: the hunting team's own parking spots and the power line; older map data has neither
   if (G.kraft) { $("kraftLbl").hidden = false;
     for (const o of [{ color: "#fff", weight: 5, opacity: 0.8 }, { color: "#37474f", weight: 2 }, { color: "#37474f", weight: 10, dashArray: "2 30", lineCap: "butt" }])  // casing, line, cross lines
@@ -637,7 +639,7 @@ if (G) {
 }
 const layer = L.layerGroup().addTo(map), gpsLayer = L.layerGroup().addTo(map);
 function applyLayers() {
-  for (const [id, g] of Object.entries(groups)) { if (st.layers[id]) { if (!map.hasLayer(g)) g.addTo(map); } else map.removeLayer(g); }
+  for (const [id, g] of Object.entries(groups)) { if (st.layers[id === "newpass" ? "spare" : id])  /* v32: all stands outside the plan share one box */ { if (!map.hasLayer(g)) g.addTo(map); } else map.removeLayer(g); }
   document.querySelectorAll("[data-layer]").forEach(c => { c.checked = !!st.layers[c.dataset.layer]; });
 }
 document.querySelectorAll("[data-layer]").forEach(c => c.onchange = () => { st.layers[c.dataset.layer] = c.checked; save(); applyLayers(); });
@@ -1347,7 +1349,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v31. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS 2026-12-25. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v32. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS 2026-12-25. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
