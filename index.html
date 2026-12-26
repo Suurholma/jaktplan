@@ -14,6 +14,8 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v35 (user 2026-12-26): the plan's stands and the dog release are hidden when the app opens; the button "Pass och släpp"
+        on the map shows them, with the layers drawn around them; map layers updated
    v34 (user 2026-12-26): map layers updated by hand edits, code unchanged
    v33 (user 2026-12-25): one more own parking spot
    v32 (user 2026-12-25): stands that are not in the chosen plan are hidden from the start; one box under Lager shows them
@@ -151,7 +153,7 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
 /* v5: map controls, layer panel, name tags */
 .mapctl{position:absolute;z-index:600;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .mapctl button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer}
-.mapctl button[aria-expanded=true]{background:var(--sel);color:#fff}
+.mapctl button[aria-expanded=true],.mapctl button[aria-pressed=true]{background:var(--sel);color:#fff}
 .mapctl svg{flex:none}
 .layerpanel{position:absolute;z-index:650;top:10px;right:10px;width:min(270px,calc(100% - 64px));max-height:calc(100% - 20px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:12px;padding:6px 12px 10px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
 .layerpanel .head{display:flex;align-items:center;justify-content:space-between;font:700 18px/1 "Barlow Condensed",system-ui,sans-serif;min-height:40px}
@@ -235,6 +237,8 @@ header h1{cursor:pointer}
     <div class="mapctl">
       <button id="layerBtn" type="button" aria-expanded="false" aria-controls="layerPanel">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 18 6.5 10 11 2 6.5Z" fill="currentColor"/><path d="M3.5 10.2 10 13.8l6.5-3.6M3.5 13.7 10 17.3l6.5-3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Lager</button>
+      <button id="planBtn" type="button" aria-pressed="false">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.8 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.7l-5.1 2.8L6 11.8l-4.3-4 5.8-.7Z" fill="currentColor"/></svg>Pass och släpp</button>
       <button id="baseBtn" type="button">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m3 15 5-5 3 3 2-2 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="baseTxt">Flygfoto</span></button>
       <button id="fitBtn" type="button">
@@ -460,7 +464,7 @@ function scentCone(ms, steady) {
 const store = (() => { try { return JSON.parse(localStorage.getItem("jaktplan.v1") || "{}"); } catch (e) { return {}; } })();
 const st = { src: "forecast", n: store.n || 6, plan: store.plan || "A", base: store.base20 || (D.map ? "karta" : "terrain"), opt: 0,
              fc: null, obs: [], day: null, manual: store.manual || { dir: 225, wc: 1, tc: 1 }, gps: null, current: null };
-// v5: optional map layers; the essentials (stands to man, release, parking, boundary) are always shown
+// v5: optional map layers; the boundary is always shown (v35: the plan has its own button)
 const LAYER_DEFAULTS = { search: true, fields: true, scent: false, spare: false, hints: false, flights: false, hunted: true, parking: false,
                          notes: true, wet: false,  // v14
                          satar: true, vagar: true, stigar: true, punkter: true,  // v20
@@ -639,12 +643,22 @@ if (G) {
       .bindPopup(() => `<b>Er parkering</b><br>Markerad på papperskartan, ungefärlig plats<br><a href="${navD(la, lo)}" target="_blank" rel="noopener">Kör hit</a>`).addTo(groups.ownpark)); }
   map.attributionControl.addAttribution(`Vägar${G.kraft ? " och kraftledning" : ""}: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`);
 }
-const layer = L.layerGroup().addTo(map), gpsLayer = L.layerGroup().addTo(map);
+const layer = L.layerGroup(), gpsLayer = L.layerGroup().addTo(map);
+// v35: the plan (stands to man, release, its parking, and the layers drawn around them) is hidden each time the app
+// opens; the button on the map shows it. Not saved on the phone, so it is always hidden at the start.
+const PLAN_GROUPS = ["search", "fields", "scent", "flights", "hints"];
+let planShown = false;
 function applyLayers() {
-  for (const [id, g] of Object.entries(groups)) { if (st.layers[id === "newpass" ? "spare" : id])  /* v32: all stands outside the plan share one box */ { if (!map.hasLayer(g)) g.addTo(map); } else map.removeLayer(g); }
+  if (planShown) layer.addTo(map); else layer.remove();
+  $("planBtn").setAttribute("aria-pressed", planShown);
+  for (const [id, g] of Object.entries(groups)) { if (st.layers[id === "newpass" ? "spare" : id] && (planShown || !PLAN_GROUPS.includes(id)))  /* v32: all stands outside the plan share one box */ { if (!map.hasLayer(g)) g.addTo(map); } else map.removeLayer(g); }
   document.querySelectorAll("[data-layer]").forEach(c => { c.checked = !!st.layers[c.dataset.layer]; });
 }
-document.querySelectorAll("[data-layer]").forEach(c => c.onchange = () => { st.layers[c.dataset.layer] = c.checked; save(); applyLayers(); });
+document.querySelectorAll("[data-layer]").forEach(c => c.onchange = () => { st.layers[c.dataset.layer] = c.checked; save();
+  if (c.checked && PLAN_GROUPS.includes(c.dataset.layer)) planShown = true;  // a ticked box must show something
+  applyLayers(); });
+const showPlan = on => { planShown = on; applyLayers(); };
+$("planBtn").onclick = () => showPlan(!planShown);
 const showPanel = open => { $("layerPanel").hidden = !open; $("layerBtn").setAttribute("aria-expanded", open); };
 $("layerBtn").onclick = () => showPanel($("layerPanel").hidden);
 $("layerClose").onclick = () => showPanel(false);
@@ -921,7 +935,7 @@ function renderAll() {
         <div class="sub">${s.walk} m från parkering · skjutfält ${s.open} %${s.dist != null ? ` · flykt ${s.dist} m bort` : ""}</div></div>
       <div style="text-align:right"><a href="${navW(s.lat, s.lon)}" target="_blank" rel="noopener">Navigera</a><br><button type="button" class="chip" data-show="${i}" style="min-height:38px">Visa</button></div>
     </div>`).join("") : `<p class="note">Inga av era pass går att använda i detta drev i denna vind. Välj ett annat drev eller Modellens förslag.</p>`;
-  $("standList").querySelectorAll("[data-show]").forEach(b => b.onclick = () => { const s = man[+b.dataset.show]; map.setView(ll(s.x, s.y), 17); s.marker.openPopup(); $("mapwrap").scrollIntoView({ behavior: "smooth" }); });
+  $("standList").querySelectorAll("[data-show]").forEach(b => b.onclick = () => { const s = man[+b.dataset.show]; showPlan(true); map.setView(ll(s.x, s.y), 17); s.marker.openPopup(); $("mapwrap").scrollIntoView({ behavior: "smooth" }); });
   $("permList").innerHTML = S.perm.map((p, i) => DUP[i] >= 0 ? "" : `<div><span class="dot" style="background:${opt.st[i] === 0 ? "#2f6b45" : (opt.st[i] === 1 || opt.st[i] === 6) ? "#b9bdb6" : "#c0392b"}"></span><b>${esc(label(p))}</b>${p.label ? ` <span class="sub">(${esc(p.name)})</span>` : ""} – ${outside(p.x, p.y) ? `<span class="warn">${outside(p.x, p.y)}</span>` : STATUS[opt.st[i]] + (edgeNote(p.x, p.y) ? ", " + edgeNote(p.x, p.y) : "")}</div>`).join("");
   document.querySelectorAll("[data-plan]").forEach(b => b.setAttribute("aria-pressed", b.dataset.plan === st.plan));
   $("nVal").textContent = st.n;
@@ -1351,7 +1365,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v34. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS 2026-12-26. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v35. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS 2026-12-26. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
