@@ -57,7 +57,7 @@ function scentCone(ms, steady) {
 const store = (() => { try { return JSON.parse(localStorage.getItem("jaktplan.v1") || "{}"); } catch (e) { return {}; } })();
 const st = { src: "forecast", n: store.n || 6, plan: store.plan || "A", base: store.base20 || (D.map ? "karta" : "terrain"), opt: 0,
              fc: null, obs: [], day: null, manual: store.manual || { dir: 225, wc: 1, tc: 1 }, gps: null, current: null };
-// v5: optional map layers; the essentials (stands to man, release, parking, boundary) are always shown
+// v5: optional map layers; the boundary is always shown (v35: the plan has its own button)
 const LAYER_DEFAULTS = { search: true, fields: true, scent: false, spare: false, hints: false, flights: false, hunted: true, parking: false,
                          notes: true, wet: false,  // v14
                          satar: true, vagar: true, stigar: true, punkter: true,  // v20
@@ -236,12 +236,22 @@ if (G) {
       .bindPopup(() => `<b>Er parkering</b><br>Markerad på papperskartan, ungefärlig plats<br><a href="${navD(la, lo)}" target="_blank" rel="noopener">Kör hit</a>`).addTo(groups.ownpark)); }
   map.attributionControl.addAttribution(`Vägar${G.kraft ? " och kraftledning" : ""}: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`);
 }
-const layer = L.layerGroup().addTo(map), gpsLayer = L.layerGroup().addTo(map);
+const layer = L.layerGroup(), gpsLayer = L.layerGroup().addTo(map);
+// v35: the plan (stands to man, release, its parking, and the layers drawn around them) is hidden each time the app
+// opens; the button on the map shows it. Not saved on the phone, so it is always hidden at the start.
+const PLAN_GROUPS = ["search", "fields", "scent", "flights", "hints"];
+let planShown = false;
 function applyLayers() {
-  for (const [id, g] of Object.entries(groups)) { if (st.layers[id === "newpass" ? "spare" : id])  /* v32: all stands outside the plan share one box */ { if (!map.hasLayer(g)) g.addTo(map); } else map.removeLayer(g); }
+  if (planShown) layer.addTo(map); else layer.remove();
+  $("planBtn").setAttribute("aria-pressed", planShown);
+  for (const [id, g] of Object.entries(groups)) { if (st.layers[id === "newpass" ? "spare" : id] && (planShown || !PLAN_GROUPS.includes(id)))  /* v32: all stands outside the plan share one box */ { if (!map.hasLayer(g)) g.addTo(map); } else map.removeLayer(g); }
   document.querySelectorAll("[data-layer]").forEach(c => { c.checked = !!st.layers[c.dataset.layer]; });
 }
-document.querySelectorAll("[data-layer]").forEach(c => c.onchange = () => { st.layers[c.dataset.layer] = c.checked; save(); applyLayers(); });
+document.querySelectorAll("[data-layer]").forEach(c => c.onchange = () => { st.layers[c.dataset.layer] = c.checked; save();
+  if (c.checked && PLAN_GROUPS.includes(c.dataset.layer)) planShown = true;  // a ticked box must show something
+  applyLayers(); });
+const showPlan = on => { planShown = on; applyLayers(); };
+$("planBtn").onclick = () => showPlan(!planShown);
 const showPanel = open => { $("layerPanel").hidden = !open; $("layerBtn").setAttribute("aria-expanded", open); };
 $("layerBtn").onclick = () => showPanel($("layerPanel").hidden);
 $("layerClose").onclick = () => showPanel(false);
@@ -518,7 +528,7 @@ function renderAll() {
         <div class="sub">${s.walk} m från parkering · skjutfält ${s.open} %${s.dist != null ? ` · flykt ${s.dist} m bort` : ""}</div></div>
       <div style="text-align:right"><a href="${navW(s.lat, s.lon)}" target="_blank" rel="noopener">Navigera</a><br><button type="button" class="chip" data-show="${i}" style="min-height:38px">Visa</button></div>
     </div>`).join("") : `<p class="note">Inga av era pass går att använda i detta drev i denna vind. Välj ett annat drev eller Modellens förslag.</p>`;
-  $("standList").querySelectorAll("[data-show]").forEach(b => b.onclick = () => { const s = man[+b.dataset.show]; map.setView(ll(s.x, s.y), 17); s.marker.openPopup(); $("mapwrap").scrollIntoView({ behavior: "smooth" }); });
+  $("standList").querySelectorAll("[data-show]").forEach(b => b.onclick = () => { const s = man[+b.dataset.show]; showPlan(true); map.setView(ll(s.x, s.y), 17); s.marker.openPopup(); $("mapwrap").scrollIntoView({ behavior: "smooth" }); });
   $("permList").innerHTML = S.perm.map((p, i) => DUP[i] >= 0 ? "" : `<div><span class="dot" style="background:${opt.st[i] === 0 ? "#2f6b45" : (opt.st[i] === 1 || opt.st[i] === 6) ? "#b9bdb6" : "#c0392b"}"></span><b>${esc(label(p))}</b>${p.label ? ` <span class="sub">(${esc(p.name)})</span>` : ""} – ${outside(p.x, p.y) ? `<span class="warn">${outside(p.x, p.y)}</span>` : STATUS[opt.st[i]] + (edgeNote(p.x, p.y) ? ", " + edgeNote(p.x, p.y) : "")}</div>`).join("");
   document.querySelectorAll("[data-plan]").forEach(b => b.setAttribute("aria-pressed", b.dataset.plan === st.plan));
   $("nVal").textContent = st.n;
@@ -948,7 +958,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v34. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS {{map_date}}. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v35. Data byggd ${esc(BUILT)}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""} och nya pass) från QGIS {{map_date}}. Modellen är inte omräknad och använder dem inte. Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();

@@ -1,5 +1,7 @@
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v35 (user 2026-12-26): the plan's stands and the dog release are hidden when the app opens; the button "Pass och släpp"
+        on the map shows them, with the layers drawn around them; map layers updated
    v34 (user 2026-12-26): map layers updated by hand edits, code unchanged
    v33 (user 2026-12-25): one more own parking spot
    v32 (user 2026-12-25): stands that are not in the chosen plan are hidden from the start; one box under Lager shows them
@@ -137,7 +139,7 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
 /* v5: map controls, layer panel, name tags */
 .mapctl{position:absolute;z-index:600;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .mapctl button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer}
-.mapctl button[aria-expanded=true]{background:var(--sel);color:#fff}
+.mapctl button[aria-expanded=true],.mapctl button[aria-pressed=true]{background:var(--sel);color:#fff}
 .mapctl svg{flex:none}
 .layerpanel{position:absolute;z-index:650;top:10px;right:10px;width:min(270px,calc(100% - 64px));max-height:calc(100% - 20px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:12px;padding:6px 12px 10px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
 .layerpanel .head{display:flex;align-items:center;justify-content:space-between;font:700 18px/1 "Barlow Condensed",system-ui,sans-serif;min-height:40px}
