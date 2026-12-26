@@ -1,5 +1,6 @@
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v36 (user 2026-12-26): plans from model v13, computed with the cleaned list of 61 stands (one stand per 50 m)
    v35 (user 2026-12-26): the plan's stands and the dog release are hidden when the app opens; the button "Pass och släpp"
         on the map shows them, with the layers drawn around them; map layers updated
    v34 (user 2026-12-26): map layers updated by hand edits, code unchanged
