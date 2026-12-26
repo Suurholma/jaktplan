@@ -1,5 +1,6 @@
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v34 (user 2026-12-26): map layers updated by hand edits, code unchanged
    v33 (user 2026-12-25): one more own parking spot
    v32 (user 2026-12-25): stands that are not in the chosen plan are hidden from the start; one box under Lager shows them
    v31 (user 2026-12-25): the team's own parking spots and the power line, from the QGIS project; both in the encrypted map block
