@@ -14,6 +14,7 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v38 (user 2026-12-27): the app opens on today instead of the next Wednesday or Saturday; tomorrow after 14:00
    v37 (user 2026-12-26): plans from model v14: the dog is only released near the team's own parking spots
    v36 (user 2026-12-26): plans from model v13, computed with the cleaned list of 61 stands (one stand per 50 m)
    v35 (user 2026-12-26): the plan's stands and the dog release are hidden when the app opens; the button "Pass och släpp"
@@ -700,13 +701,14 @@ async function loadForecast() {
     st.fc = js.timeSeries.map(s => ({ time: new Date(s.time), dir: s.data.wind_from_direction, ms: s.data.wind_speed,
       g: s.data.wind_speed_of_gust, t: s.data.air_temperature, rh: s.data.relative_humidity }));
     st.fcCreated = new Date(js.createdTime);
-    st.fcLoaded = Date.now();
     const days = [...new Set(st.fc.map(s => s.time.toDateString()))].map(d => new Date(d));
     const now = new Date();
-    const prev = st.day && st.day.toDateString();  // keep the day the user picked, if still ahead
+    // v38: keep the day the user picked, if still ahead; on a new date the app starts on today again
+    const prev = st.day && st.fcLoaded && dateKey(new Date(st.fcLoaded)) === dateKey(now) ? st.day.toDateString() : null;
+    st.fcLoaded = +now;
     st.days = days.filter(d => { const end = new Date(d); end.setHours(14, 0, 0, 0); return end > now; }).slice(0, 8);
     if (!st.days.length) throw new Error("den sparade prognosen är för gammal");
-    st.day = st.days.find(d => d.toDateString() === prev) || st.days.find(d => [3, 6].includes(d.getDay())) || st.days[0];
+    st.day = st.days.find(d => d.toDateString() === prev) || st.days[0];  // today, or tomorrow after 14:00
   } catch (e) { st.fc = null; st.fcErr = "Kunde inte hämta SMHI-prognosen (" + e.message + "). Välj Manuell vind."; }
 }
 async function loadObs() {
@@ -1367,7 +1369,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v37. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v14: den rensade listan på ${S.perm.length} pass från QGIS${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS 2026-12-26. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v38. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v14: den rensade listan på ${S.perm.length} pass från QGIS${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS 2026-12-26. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();

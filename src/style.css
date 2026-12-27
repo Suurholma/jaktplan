@@ -1,5 +1,6 @@
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v38 (user 2026-12-27): the app opens on today instead of the next Wednesday or Saturday; tomorrow after 14:00
    v37 (user 2026-12-26): plans from model v14: the dog is only released near the team's own parking spots
    v36 (user 2026-12-26): plans from model v13, computed with the cleaned list of 61 stands (one stand per 50 m)
    v35 (user 2026-12-26): the plan's stands and the dog release are hidden when the app opens; the button "Pass och släpp"
