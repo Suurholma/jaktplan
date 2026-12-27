@@ -14,8 +14,8 @@ const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
 
 // SMHI's forecast format: ten days, one step an hour, 4 m/s from the south-west and 5 degrees
-export function forecast() {
-  const start = Math.floor(Date.now() / 3600e3) * 3600e3;
+export function forecast(now = Date.now()) {
+  const start = Math.floor(now / 3600e3) * 3600e3;
   return { createdTime: new Date(start).toISOString(), timeSeries: Array.from({ length: 240 }, (_, h) => ({ time: new Date(start + h * 3600e3).toISOString(),
     data: { wind_from_direction: 225, wind_speed: 4, wind_speed_of_gust: 7, air_temperature: 5, relative_humidity: 80 } })) };
 }
