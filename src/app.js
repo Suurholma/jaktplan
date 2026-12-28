@@ -480,7 +480,7 @@ function renderAll() {
   L.marker(ll(...opt.park), { icon: icon("mk-park", "P", [24, 24]) }).bindPopup(`<b>Parkering</b><br>${M.parking_source === "user" ? "Er egen parkeringsplats." : "Korsning eller vägslut på landsväg eller småväg."} ${opt.walk} m att gå till släppet.`).addTo(layer);
   // v11: all parking spots the model can choose from (layer off by default)
   for (const p of (S.parking || [])) L.circleMarker(ll(p.x, p.y), { radius: 5, color: "#2f6fd6", weight: 2, fillColor: "#fff", fillOpacity: 1 })
-    .bindPopup(`<b>Möjlig parkering</b><br>${p.kind === "user" ? "Er egen plats" : p.kind === "junction" ? "Korsning" : "Vägslut"}`).addTo(groups.parking);
+    .bindPopup(`<b>Möjlig parkering</b><br>${p.kind === "user" ? `Er egen plats${p.release === false ? ". Används inte för släpp" : ""}` : p.kind === "junction" ? "Korsning" : "Vägslut"}`).addTo(groups.parking);
 
   // stands: shooting sector closed towards visible houses (vis = -1) and towards neighbours within the danger range
   const man = planStands(opt, st.plan, st.n);
@@ -959,7 +959,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v39. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v15: den rensade listan på ${S.perm.length} pass från QGIS${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS {{map_date}}. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v39. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v16: ${S.perm.length} pass från QGIS och appen${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar${S.parking.some(p => p.release === false) ? ` (hunden släpps inte från ${S.parking.filter(p => p.release === false).length} av dem)` : ""}` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS {{map_date}}. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
