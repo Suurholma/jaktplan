@@ -14,6 +14,7 @@
 <style>
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v40 (user 2026-12-28): all own parking spots are shown on the map, also those that only the plans have
    v39 (user 2026-12-28): plans from model v16: more stands and own parking spots, saved in the app; some spots are not used for the release
    v38 (user 2026-12-27): the app opens on today instead of the next Wednesday or Saturday; tomorrow after 14:00
    v37 (user 2026-12-26): plans from model v14: the dog is only released near the team's own parking spots
@@ -642,9 +643,16 @@ if (G) {
   if (G.kraft) { $("kraftLbl").hidden = false;
     for (const o of [{ color: "#fff", weight: 5, opacity: 0.8 }, { color: "#37474f", weight: 2 }, { color: "#37474f", weight: 10, dashArray: "2 30", lineCap: "butt" }])  // casing, line, cross lines
       L.polyline(G.kraft, { pane: "pKraft", interactive: false, ...o }).addTo(groups.kraft); }
-  if (G.parkering) { $("ownparkLbl").hidden = false;
-    G.parkering.forEach(([la, lo]) => L.marker([la, lo], { title: "Egen parkering", zIndexOffset: -300, icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div class="mk-park own">P</div>' }) })
-      .bindPopup(() => `<b>Er parkering</b><br>Markerad på papperskartan, ungefärlig plats<br><a href="${navD(la, lo)}" target="_blank" rel="noopener">Kör hit</a>`).addTo(groups.ownpark)); }
+  // v40: also the spots that only the plans have (saved in the app after the map export). Where both have a spot, the
+  // map's position is used; the two lists can differ by some metres, and different spots are over 100 m apart.
+  const planPark = M.parking_source === "user" ? (S.parking || []) : [], SAME_PARK_M = 50;
+  const mapPark = (G.parkering || []).map(at => { const [x, y] = toLocal(...at);
+    return { at, x, y, plan: planPark.find(p => Math.hypot(p.x - x, p.y - y) <= SAME_PARK_M) }; });
+  const ownPark = [...mapPark.map(({ at, plan }) => ({ at, src: "Ungefärlig plats", release: plan?.release })),
+    ...planPark.filter(p => !mapPark.some(m => Math.hypot(p.x - m.x, p.y - m.y) <= SAME_PARK_M)).map(p => ({ at: ll(p.x, p.y), src: "Sparad i appen", release: p.release }))];
+  if (ownPark.length) { $("ownparkLbl").hidden = false;
+    ownPark.forEach(({ at, src, release }) => L.marker(at, { title: "Egen parkering", zIndexOffset: -300, icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div class="mk-park own">P</div>' }) })
+      .bindPopup(() => `<b>Er parkering</b><br>${src}${release === false ? "<br>Hunden släpps inte härifrån" : ""}<br><a href="${navD(...at)}" target="_blank" rel="noopener">Kör hit</a>`).addTo(groups.ownpark)); }
   map.attributionControl.addAttribution(`Vägar${G.kraft ? " och kraftledning" : ""}: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`);
 }
 const layer = L.layerGroup(), gpsLayer = L.layerGroup().addTo(map);
@@ -1370,7 +1378,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v39. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v16: ${S.perm.length} pass från QGIS och appen${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar${S.parking.some(p => p.release === false) ? ` (hunden släpps inte från ${S.parking.filter(p => p.release === false).length} av dem)` : ""}` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS 2026-12-26. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v40. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v16: ${S.perm.length} pass från QGIS och appen${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar${S.parking.some(p => p.release === false) ? ` (hunden släpps inte från ${S.parking.filter(p => p.release === false).length} av dem)` : ""}` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS 2026-12-26. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();
