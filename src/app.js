@@ -236,11 +236,11 @@ if (G) {
   const planPark = M.parking_source === "user" ? (S.parking || []) : [], SAME_PARK_M = 50;
   const mapPark = (G.parkering || []).map(at => { const [x, y] = toLocal(...at);
     return { at, x, y, plan: planPark.find(p => Math.hypot(p.x - x, p.y - y) <= SAME_PARK_M) }; });
-  const ownPark = [...mapPark.map(({ at, plan }) => ({ at, src: "Ungefärlig plats", release: plan?.release })),
-    ...planPark.filter(p => !mapPark.some(m => Math.hypot(p.x - m.x, p.y - m.y) <= SAME_PARK_M)).map(p => ({ at: ll(p.x, p.y), src: "Sparad i appen", release: p.release }))];
+  const ownPark = [...mapPark.map(({ at, plan }) => ({ at, release: plan?.release })),
+    ...planPark.filter(p => !mapPark.some(m => Math.hypot(p.x - m.x, p.y - m.y) <= SAME_PARK_M)).map(p => ({ at: ll(p.x, p.y), release: p.release }))];
   if (ownPark.length) { $("ownparkLbl").hidden = false;
-    ownPark.forEach(({ at, src, release }) => L.marker(at, { title: "Egen parkering", zIndexOffset: -300, icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div class="mk-park own">P</div>' }) })
-      .bindPopup(() => `<b>Er parkering</b><br>${src}${release === false ? "<br>Hunden släpps inte härifrån" : ""}<br><a href="${navD(...at)}" target="_blank" rel="noopener">Kör hit</a>`).addTo(groups.ownpark)); }
+    ownPark.forEach(({ at, release }) => L.marker(at, { title: "Egen parkering", zIndexOffset: -300, icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div class="mk-park own">P</div>' }) })
+      .bindPopup(() => `<b>Er parkering</b>${release === false ? "<br>Hunden släpps inte härifrån" : ""}<br><a href="${navD(...at)}" target="_blank" rel="noopener">Kör hit</a>`).addTo(groups.ownpark)); }
   map.attributionControl.addAttribution(`Vägar${G.kraft ? " och kraftledning" : ""}: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`);
 }
 const layer = L.layerGroup(), gpsLayer = L.layerGroup().addTo(map);

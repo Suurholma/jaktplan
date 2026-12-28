@@ -25,8 +25,8 @@ function permanentStands() {
 }
 
 // The hunting team's own parking as the plans have it: [metres east, metres north, the dog can be released from it].
-// The first two are also in the map data, a few metres away; the last two are only in the plans.
-const OWN_PARKING = [[708, 704, true], [2200, 1500, false], [1250, 1100, true], [2000, 600, false]];
+// The first two are also in the map data, the first one 13 m away; the last two are only in the plans.
+const OWN_PARKING = [[712, 705, true], [2200, 1500, false], [1250, 1100, true], [2000, 600, false]];
 
 /** The walk from car to release point, in metres. Each drive has its own, so a test can tell which drive is shown. */
 export const walkOf = (d, wc, tc, drive) => 100 + ((d * STRENGTHS + wc) * TEMPERATURES + tc) * DRIVES + drive;

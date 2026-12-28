@@ -36,7 +36,7 @@ test("each own parking spot has the right position and says if the dog is not re
   expect(at(2200, 1500)).toContain(noRelease);
   expect(at(1250, 1100)).not.toContain(noRelease);
   expect(at(2000, 600)).toContain(noRelease);
-  for (const s of spots) expect(s.text).toContain("Kör hit");
+  for (const s of spots) { expect(s.text).toContain("Kör hit"); expect(s.text, "the data does not say which spots are approximate").not.toContain("Ungefärlig"); }
   await expectNoErrors(app);
 });
 
