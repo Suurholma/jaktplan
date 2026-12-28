@@ -24,6 +24,10 @@ function permanentStands() {
   return list;
 }
 
+// The hunting team's own parking as the plans have it: [metres east, metres north, the dog can be released from it].
+// The first two are also in the map data, a few metres away; the last two are only in the plans.
+const OWN_PARKING = [[708, 704, true], [2200, 1500, false], [1250, 1100, true], [2000, 600, false]];
+
 /** The walk from car to release point, in metres. Each drive has its own, so a test can tell which drive is shown. */
 export const walkOf = (d, wc, tc, drive) => 100 + ((d * STRENGTHS + wc) * TEMPERATURES + tc) * DRIVES + drive;
 
@@ -61,7 +65,7 @@ export function makeTestData() {
     light_ms: 2, strong_ms: 5, steady_min: 0.8, ref_len: [150, 3], cone_clip: [50, 300],
     hanna_d: { Iy: -2.5, Jy: 1, Ky: -0.01, Iz: -3, Jz: 0.9, Kz: -0.01 },
     n_rays: RAYS, danger_m: 200, neighbour_closed_deg: 20, max_behind_m: 50, stand_buffer_m: 20, shot_m: 40, cover_m: 60, min_spacing_m: 100,
-    search: [50], dog_reach: [[0.5, 300], [0.5, 900]], parking_source: "model", release_walk_max: 500,
+    search: [50], dog_reach: [[0.5, 300], [0.5, 900]], parking_source: "user", release_walk_max: 500,
     flight_bands: [[0.5, 500, 1500], [0.5, 1500, 3000]], return_radius_m: 300, hill_gain: [1, 3], open_near_human_m: 200, garden_m: 50,
   };
   const scen = {};
@@ -71,7 +75,7 @@ export function makeTestData() {
   const ring = square(400, 2600).map(([x, y]) => toLatLon(x, y));
   return {
     plan: {
-      static: { meta, perm, parking: [{ x: 1250, y: 1100, kind: "junction" }, { x: 2000, y: 600, kind: "end" }],
+      static: { meta, perm, parking: OWN_PARKING.map(([x, y, release]) => ({ x, y, kind: "user", release })),
                 grounds: [{ t: "jakt", rings: [square(300, 2700)] }, { t: "undantag", rings: [square(2400, 2600)] }] },
       scen, basemap: PIXEL, wet: PIXEL,
     },
