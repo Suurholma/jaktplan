@@ -35,8 +35,10 @@ describe("encrypted blocks", () => {
 describe("unencrypted data", () => {
   const ok = () => page(plan(), map());
   // the numbers are put together here so that this file does not hold a Swedish coordinate itself
-  const north = ["65", "00000"].join(""), lat = ["59", "123456"].join("."), lon = ["15", "123456"].join(".");
+  const north = ["65", "00000"].join(""), radius = ["637", "8137"].join(""), lat = ["59", "123456"].join("."), lon = ["15", "123456"].join(".");
   test("third data block in the page", () => reports(/d-extra/, ok() + '<script type="application/json" id="d-extra">{}</script>'));
+  test("the Earth's radius is not a coordinate", async () => assert.deepEqual(await problems(page(plan(), map(), `const R = ${radius}, r = 635${"6752.314245179"};`)), []));
+  test("a coordinate next to the Earth's radius", () => reports(/index\.html.*coordinate/, page(plan(), map(), `const p = [${radius}, ${north}];`)));
   test("SWEREF 99 TM coordinate", () => reports(/index\.html.*coordinate/, page(plan(), map(), `const p = [500000, ${north}];`)));
   test("latitude and longitude", () => reports(/coordinate/, page(plan(), map(), `const p = [${lat}, ${lon}];`)));
   test("long list of numbers", () => reports(/list of numbers/, page(plan(), map(), `const v = [${Array.from({ length: 40 }, (_, i) => i * 7)}];`)));

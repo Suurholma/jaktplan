@@ -2,6 +2,8 @@
 index.html     -text
 sw.js          -text
 data/*.enc.json -text -diff
+# The map library stays exactly as its makers published it; a check compares it
+src/vendor/*   -text
 # Everything written by hand has plain line endings on every computer
 src/*          text eol=lf
 data/info.json text eol=lf

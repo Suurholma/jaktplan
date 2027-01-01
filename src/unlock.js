@@ -47,6 +47,10 @@ $("lockForm").onsubmit = async ev => {
   }
   $("unlockBtn").disabled = false;
 };
+$("lockBtn").onclick = () => {
+  localStorage.removeItem(KEY_STORE);
+  location.reload();  // a fresh page holds nothing that was decrypted
+};
 if (!window.crypto || !crypto.subtle || typeof DecompressionStream === "undefined") {
   $("lockMsg").textContent = "Den här webbläsaren kan inte låsa upp sidan. Öppna appen från webbadressen (https) i Chrome eller Samsung Internet, inte som fil.";
   $("unlockBtn").disabled = true;

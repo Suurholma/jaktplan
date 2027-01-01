@@ -43,7 +43,7 @@ test("each own parking spot has the right position and says if the dog is not re
 test("stands outside the plan are hidden from the start, also when an older version had saved them as shown", async ({ app }) => {
   await app.page.addInitScript(() => { if (!localStorage.getItem("jaktplan.v1")) localStorage.setItem("jaktplan.v1", JSON.stringify({ layers: { spare: true } })); });
   await app.open();
-  await app.unlock();
+  await app.unlock(undefined, { remember: true });
   await app.ready();
   const box = app.page.locator("[data-layer=spare]"), newStand = app.page.locator(".leaflet-marker-pane .pk", { hasText: "Testpass nytt" });
   const markers = () => app.page.locator(".leaflet-marker-pane > *").count();
@@ -66,7 +66,7 @@ test("stands outside the plan are hidden from the start, also when an older vers
 
 test("the plan's stands and the release are hidden at every start, and one button on the map shows them", async ({ app }) => {
   await app.open();
-  await app.unlock();
+  await app.unlock(undefined, { remember: true });
   await app.ready();
   const button = app.page.locator("#planBtn"), stands = app.page.locator(".leaflet-marker-pane :is(.mk-new, .mk-perm)");
   const release = app.page.locator(".leaflet-marker-pane .mk-rel"), own = app.page.locator(".leaflet-marker-pane .mk-park.own");

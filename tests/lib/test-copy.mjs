@@ -32,5 +32,8 @@ export async function makeTestCopy(html) {
   };
   const put = (page, id, block) => page.replace(blockPattern(id), (_, open, __, close) => open + JSON.stringify(block) + close);
   const withPlan = put(html, "d-enc", { v: enc.v, salt: b64(salt), iter: enc.iter, ...await encrypt(plan, enc.aad) });
-  return put(withPlan, "d-mapenc", { v: mapEnc.v, ...await encrypt(map, mapEnc.aad) });
+  const copy = put(withPlan, "d-mapenc", { v: mapEnc.v, ...await encrypt(map, mapEnc.aad) });
+  // the added script lets a test read what is drawn on the map; it runs just before the app's own script
+  const at = copy.lastIndexOf("<script>");
+  return copy.slice(0, at) + "<script>window.L?.Map.addInitHook(function () { window.testMap = this; });</script>\n" + copy.slice(at);
 }

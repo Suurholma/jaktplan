@@ -5,7 +5,7 @@ const CORS = { "access-control-allow-origin": "*" }, FORECAST = /opendata-downlo
 
 async function openTwice(app) {  // the second visit goes through the service worker, which saves the forecast
   await app.open();
-  await app.unlock();
+  await app.unlock(undefined, { remember: true });
   await app.ready();
   await app.page.evaluate(() => navigator.serviceWorker.ready);
   await app.page.waitForFunction(() => navigator.serviceWorker.controller);
@@ -67,16 +67,17 @@ test("measured wind is fetched again on each tap, and an old one is marked", asy
   await expect(card).toContainText("Gammal mätning");
 });
 
-test("a start without the map library does not forget the password", async ({ app, context }) => {
-  await app.page.addInitScript(() => { navigator.serviceWorker.register = () => Promise.reject(new Error("off in this test")); });
+test("a start that fails does not forget the password", async ({ app }) => {
+  await app.page.addInitScript(() => {  // while this mark is set, the map library is missing
+    if (sessionStorage.getItem("noMap")) Object.defineProperty(window, "L", { get: () => undefined, set: () => {} });
+  });
   await app.open();
-  await app.unlock();
+  await app.unlock(undefined, { remember: true });
   await app.ready();
-  let missing = true;
-  await context.route(/leaflet\.min\.js/, route => missing ? route.abort() : route.fallback());
+  await app.page.evaluate(() => sessionStorage.setItem("noMap", "1"));
   await app.page.reload();
   await expect(app.page.locator("#err")).toContainText("Kartbiblioteket");
-  missing = false;
+  await app.page.evaluate(() => sessionStorage.removeItem("noMap"));
   await app.page.reload();
   await app.ready();
 });
