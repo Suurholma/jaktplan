@@ -2,7 +2,7 @@ import { test, expect } from "./app.mjs";
 
 test("the app opens again without coverage", async ({ app }) => {
   await app.open();
-  await app.unlock();
+  await app.unlock(undefined, { remember: true });
   await app.ready();
   await app.page.evaluate(() => navigator.serviceWorker.ready);
   await app.page.waitForFunction(() => navigator.serviceWorker.controller);

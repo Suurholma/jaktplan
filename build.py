@@ -95,6 +95,8 @@ def build():
             raise BuildError(f'data/info.json: "{key}" is missing or holds unusual characters')
 
     page = fill(read("src/page.html"), {
+        "leaflet.css": read("src/vendor/leaflet.css").rstrip("\n"),
+        "leaflet.js": read("src/vendor/leaflet.js").rstrip("\n"),
         "style.css": read("src/style.css").rstrip("\n"),
         "unlock.js": read("src/unlock.js").rstrip("\n"),
         "app.js": fill(read("src/app.js").rstrip("\n"), info, "src/app.js"),

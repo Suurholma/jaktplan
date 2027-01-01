@@ -9,8 +9,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+{{leaflet.css}}
+</style>
 <style>
 {{style.css}}
 </style>
@@ -26,7 +28,7 @@
     <p class="sub">Passen och planerna är krypterade. Skriv lösenordet för att öppna appen.</p>
     <input type="text" name="username" value="jaktplan" autocomplete="username" hidden>
     <input type="password" id="pw" autocomplete="current-password" aria-label="Lösenord" required>
-    <label><input type="checkbox" id="remember" checked> Kom ihåg på den här telefonen</label>
+    <label><input type="checkbox" id="remember" autocomplete="off"> Kom ihåg på den här telefonen</label>
     <button type="submit" id="unlockBtn">Öppna</button>
     <p class="sub warn" id="lockMsg" role="status"></p>
   </form>
@@ -136,6 +138,10 @@
         <summary>Om planen och osäkerheter</summary>
         <div class="sub" id="about"></div>
       </details>
+      <div class="lockrow">
+        <button type="button" class="chip" id="lockBtn">Lås appen</button>
+        <p class="sub">Glömmer lösenordet på den här telefonen. Sparade positioner ligger kvar.</p>
+      </div>
       <div id="err"></div>
     </section>
   </div>
@@ -143,7 +149,9 @@
 <!-- v3: stands, plans and base map are encrypted (AES-GCM, key from the password with PBKDF2-SHA256) -->
 <script type="application/json" id="d-enc">{{plans.enc.json}}</script>
 <script type="application/json" id="d-mapenc">{{map.enc.json}}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{{leaflet.js}}
+</script>
 <script>
 {{unlock.js}}
 

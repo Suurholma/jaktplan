@@ -13,6 +13,7 @@ encrypted, in any file here.
 | `src/style.css` | Colours and layout, with the version notes at the top |
 | `src/unlock.js` | Opens the encrypted data with the password |
 | `src/app.js` | The app: map, wind, stands, GPS, saved positions |
+| `src/vendor/` | The map library (Leaflet 1.9.4), exactly as published. To update it, change the version in `tests/package.json`, run `npm install` in `tests` and copy `leaflet.js` and `leaflet.css` from `tests/node_modules/leaflet/dist` |
 | `src/sw.js` | Makes the app open without mobile coverage |
 | `data/plans.enc.json` | The model's plans, encrypted |
 | `data/map.enc.json` | The map layers from QGIS, encrypted |

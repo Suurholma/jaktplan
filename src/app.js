@@ -3,7 +3,7 @@ function startApp(D) {
 const $ = id => document.getElementById(id);
 const err = m => { $("err").textContent += m + "\n"; };
 window.addEventListener("error", e => err("Fel: " + e.message));
-if (typeof L === "undefined") err("Kartbiblioteket kunde inte laddas (kräver internet första gången).");
+if (typeof L === "undefined") err("Kartbiblioteket kunde inte startas. Stäng appen och öppna den igen.");
 const S = D.static;
 const SC = D.scen;
 const BASEMAP = D.basemap;
@@ -966,7 +966,7 @@ $("about").innerHTML = `<p>Planen bygger på terräng och vegetationshöjd från
   än hundens drev (median 559 m från släppet mot hundens 239 m), och draget med vind från markens kant kan modellen fortfarande inte planera.
   Hunden byter ofta till ett annat rådjur utom hörhåll (Grimsö), så ett långt hundspår kan vara flera rådjur.
   Fler spår avgör hur blandningen ska vägas. Säkerheten avgör ni alltid själva på plats.</p>
-  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v41. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v16: ${S.perm.length} pass från QGIS och appen${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar${S.parking.some(p => p.release === false) ? ` (hunden släpps inte från ${S.parking.filter(p => p.release === false).length} av dem)` : ""}` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS {{map_date}}. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
+  <p>Koordinatkontroll i telefonen: största avvikelse ${selfTest.toFixed(2)} m mot pyproj. App v42. Data byggd ${esc(BUILT)}. Planerna är räknade med modell v16: ${S.perm.length} pass från QGIS och appen${M.parking_source === "user" ? ` och era ${S.parking.length} egna parkeringar${S.parking.some(p => p.release === false) ? ` (hunden släpps inte från ${S.parking.filter(p => p.release === false).length} av dem)` : ""}` : ""}.${G ? ` Kartlager (såtar, vägar, saltstenar, torn, gryt${G.parkering ? ", parkeringar, kraftledning" : ""}) från QGIS {{map_date}}. ${G.parkering && M.parking_source === "user" ? "Av dem används bara parkeringarna i modellen." : "De används inte i modellen."} Såtarnas gränser är ungefärliga.` : ""}</p>`;
 
 (async () => {
   await loadForecast();

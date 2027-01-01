@@ -19,8 +19,9 @@ const DATA_FILES = new Set([".gpkg", ".geojson", ".gpx", ".kml", ".kmz", ".shp",
 const PICTURES = new Set([".png", ".jpg", ".jpeg", ".webp", ".ico"]);
 
 const NOT_IN_NUMBER = String.raw`(?<![\w.+/=-])`, END = String.raw`(?![\w+/=])`;
+const EARTH_RADIUS = String.raw`(?:637(?:8137)|635(?:6752\.314245179))(?![\d.])`;  // 2 constants in the map library, not places
 const LEAKS = [
-  ["a coordinate in SWEREF 99 TM", new RegExp(`${NOT_IN_NUMBER}(6[1-9]|7[0-6])\\d{5}(\\.\\d+)?${END}`)],
+  ["a coordinate in SWEREF 99 TM", new RegExp(`${NOT_IN_NUMBER}(?!${EARTH_RADIUS})(6[1-9]|7[0-6])\\d{5}(\\.\\d+)?${END}`)],
   ["a coordinate in latitude or longitude", new RegExp(`${NOT_IN_NUMBER}(5[5-9]|6\\d|1\\d|2[0-4])\\.\\d{4,}\\D{1,12}?(5[5-9]|6\\d|1\\d|2[0-4])\\.\\d{4,}`)],
   ["a long list of numbers", /(-?\d+(\.\d+)?[\s\[\]]*,[\s\[\]]*){24}/],
   ["a field name from the decrypted data", /"(perm|scen|grounds|basemap|satar|vagar|vagnamn|punkter|samma|rel_ll|park_ll)"\s*:/],

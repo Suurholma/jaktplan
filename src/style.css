@@ -1,5 +1,7 @@
 /* Idea: the hunting team's laminated pass card - a map with numbered stands and a pass list.
    Forest green header, paper cards, blaze orange for the model's suggestions.
+   v42 (user 2027-01-01): "Kom ihåg" is a choice made on each phone, the button "Lås appen" at the bottom locks the app,
+        and the map library is part of the page
    v41 (user 2026-12-28): the map layer has all 15 own parking spots from QGIS, so the map uses the saved positions;
         the parking popup no longer says how the spot was placed, as the map data does not hold that
    v40 (user 2026-12-28): all own parking spots are shown on the map, also those that only the plans have
@@ -174,6 +176,7 @@ details summary{cursor:pointer;font:700 20px/1.1 "Barlow Condensed",system-ui,sa
 .obsitem:last-child{border-bottom:0}
 .obsitem button{min-height:38px}
 .picking #map{cursor:crosshair}
+.lockrow{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.lockrow p{margin:6px 0 0}
 .chip:disabled{opacity:.4;cursor:default}
 @media(min-width:900px){main{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);height:calc(100vh - 54px)}#mapwrap{height:auto}.cards{overflow:auto}}
 @media(max-width:600px){.plist{columns:1}}
